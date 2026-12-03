@@ -88,7 +88,9 @@ python3 -m unittest discover -s tests               # unit tests for the skill's
     each case from repeat N of both arms. It writes the X/Y folders (workspace, diff, final
     message, commands run) and masks the skill's name as `<skill>`. The key goes to a file
     the judge never sees. `--swap <ids>` flips the seeded X/Y order for those cases, so a
-    case can be judged with the skill's output on either side across repeats.
+    case can be judged with the skill's output on either side across repeats. `--versus
+    <iteration>` compares two candidates instead: each case's `with_skill` run here against
+    the same repeat of `with_skill` in the earlier iteration.
   - `judge.py <judge-dir>` gives each case folder to a fresh `claude -p` session (sonnet,
     `--setting-sources project`, the folder as its working directory) with this brief: grade
     every assertion for X and for Y from the files, not the final message alone, quoting
