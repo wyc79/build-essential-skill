@@ -1,0 +1,166 @@
+{
+  "format": "requirement-trace/1",
+  "requirements_total": 17,
+  "requirement_coverage": 0.8824,
+  "uncovered": [
+    "R16",
+    "R17"
+  ],
+  "covered_by_evals": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7",
+    "R8",
+    "R9",
+    "R10",
+    "R11",
+    "R12",
+    "R13",
+    "R14",
+    "R15"
+  ],
+  "covered_by_tests_only": [],
+  "out_of_scope": [],
+  "unknown_ids": [],
+  "cases_without_requirements": [],
+  "per_requirement": {
+    "R1": {
+      "evals": [
+        "agents-md-existing",
+        "consolidate-duplicates",
+        "agents-md-stale-map"
+      ],
+      "tests": []
+    },
+    "R2": {
+      "evals": [
+        "new-godot-game",
+        "new-python-package",
+        "agents-md-existing",
+        "agents-md-stale-map",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R3": {
+      "evals": [
+        "new-godot-game",
+        "new-python-package",
+        "agents-md-existing",
+        "agents-md-stale-map",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R4": {
+      "evals": [
+        "new-godot-game",
+        "new-python-package",
+        "agents-md-existing",
+        "consolidate-duplicates",
+        "agents-md-stale-map",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R5": {
+      "evals": [
+        "new-godot-game",
+        "new-python-package",
+        "agents-md-existing",
+        "consolidate-duplicates",
+        "agents-md-stale-map",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R6": {
+      "evals": [
+        "new-godot-game",
+        "new-python-package",
+        "agents-md-existing",
+        "agents-md-stale-map",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R7": {
+      "evals": [
+        "consolidate-duplicates",
+        "agents-md-stale-map"
+      ],
+      "tests": []
+    },
+    "R8": {
+      "evals": [
+        "agents-md-existing"
+      ],
+      "tests": []
+    },
+    "R9": {
+      "evals": [
+        "new-godot-game",
+        "new-python-package",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R10": {
+      "evals": [
+        "new-python-package",
+        "consolidate-duplicates",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R11": {
+      "evals": [
+        "consolidate-duplicates"
+      ],
+      "tests": []
+    },
+    "R12": {
+      "evals": [
+        "consolidate-duplicates"
+      ],
+      "tests": []
+    },
+    "R13": {
+      "evals": [
+        "agents-md-existing",
+        "small-bugfix",
+        "agents-md-stale-map",
+        "feature-near-miss"
+      ],
+      "tests": []
+    },
+    "R14": {
+      "evals": [
+        "new-godot-game"
+      ],
+      "tests": []
+    },
+    "R15": {
+      "evals": [
+        "new-godot-game",
+        "new-python-package",
+        "agents-md-existing",
+        "agents-md-stale-map",
+        "new-typescript-cli"
+      ],
+      "tests": []
+    },
+    "R16": {
+      "evals": [],
+      "tests": []
+    },
+    "R17": {
+      "evals": [],
+      "tests": []
+    }
+  }
+}

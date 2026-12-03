@@ -4,7 +4,7 @@ description: Sets up a new or existing repository so coding agents reuse what ex
 license: MIT
 compatibility: Any Agent Skills runtime and any language. Scripts need Python 3.9+; git is used when present.
 metadata:
-  version: "0.2.2"
+  version: "0.3.0"
 ---
 
 # build-essential
@@ -42,6 +42,8 @@ what must happen; read the linked reference when you reach the step.
   wrap it.
 - **One check command** runs types, lint, format, unit tests and the catalogue check.
 - **One real-test command** builds what ships and runs it the way a user would.
+  Create what it runs now (a smoke scene, a CLI call, a tiny example) and run it once; a command
+  for something that does not exist yet does not count.
 
 **N2. Root `AGENTS.md` and `CLAUDE.md`** ([agents-md.md](references/agents-md.md))
 
@@ -65,7 +67,7 @@ what must happen; read the linked reference when you reach the step.
 
 1. Find the skills the user has installed.
 2. Write the `## Workflow` section: one line per stage, naming the skill, with the fallback
-   rule after it.
+   rule after it. Plan, test first, review and verify always get a line.
 3. Write the team plugin settings.
 4. Add a code graph only if the repository will be large.
 
@@ -82,14 +84,17 @@ what must happen; read the linked reference when you reach the step.
 **E2. Map** ([agents-md.md](references/agents-md.md))
 
 1. Write a catalogue for every code folder, from the source, not from guesses.
-2. Turn the root `AGENTS.md` into the index, and add the `CLAUDE.md` imports.
+2. Turn the root `AGENTS.md` into the index, and add the `CLAUDE.md` imports. Drop every path
+   and command of the old file that is gone or fails. A warning such as "there is no
+   `scripts/`" still names it, and the catalogue check fails on it.
 3. Wire the check, and see it go red as in N4.
 
 Even a request for "only the AGENTS.md" gets catalogues and the check. A root map without them
 goes stale.
 
-**E3. Wire the workflow**, as in N5 ([workflow.md](references/workflow.md)). Propose the team
-plugin settings in the report rather than writing them.
+**E3. Wire the workflow**, as in N5 ([workflow.md](references/workflow.md)). Write the
+`## Workflow` section now, also when the request names only `AGENTS.md`. Only the team plugin
+settings are proposed in the report instead of written.
 
 **E4. Find duplicates** ([consolidate.md](references/consolidate.md))
 
@@ -120,7 +125,9 @@ plugin settings in the report rather than writing them.
   (a flag or a limit), never a copy of data the owner already holds (a list, table or pattern).
 - **A clear bug** is fixed in its own commit, with a test seen failing first, and listed as a
   behaviour change.
-- **A user-visible change** waits for the user, with your recommendation.
+- **A user-visible change** waits for the user, with your recommendation. Applying it and
+  flagging it in the report is not waiting: keep the old output behind a parameter until the
+  user decides.
 
 The step is done when every copy in every family has run on the inputs and every difference
 has a row.

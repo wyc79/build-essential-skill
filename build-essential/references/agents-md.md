@@ -40,6 +40,10 @@ Fill this in and keep it at 120 lines or fewer.
 - **Cache only what cannot be looked up:** conventions, reasons, gotchas and hard rules.
 - **Leave out** the script list, the folder tree (the index replaces it) and generic advice.
 - **State each rule once.**
+- **Name only paths that exist,** as in the catalogues: the check reads the root file too. To
+  steer agents off an old path, name where the job lives now. A warning that names the old
+  path ("there is no `helpers.py`") keeps it in front of every agent, and fails the check.
+  Create a folder the file names for later use, such as `docs/plans/`.
 
 ```markdown
 # AGENTS.md
@@ -124,7 +128,7 @@ depends: <the only folders this one may import, or "none">
   finds bugs.
 - **Backticked tokens that look like paths must exist.** These are tokens containing `/` or a
   file extension. Write commands, package names and ids so they don't look like paths, or
-  leave them unbackticked.
+  leave them unbackticked. Write a pattern with a placeholder: `<name>.gd`.
 - **Folders of fixtures or assets** take `scope: shallow` in the front matter. Name only
   their direct children, with sub-folders written as `name/`.
 
@@ -153,7 +157,8 @@ Copy `scripts/check_catalogues.py` from this skill into the repository, for exam
 The script fails when:
 
 - a file is missing from its nearest catalogue;
-- a named path is gone;
+- a path named in a catalogue, or in the root `AGENTS.md`, is gone (in the root file, build
+  output, git-ignored files and paths outside the repository are skipped);
 - `name`, `description` or `depends` is missing;
 - a catalogue is over 60 lines;
 - a catalogue is not linked from the root index;

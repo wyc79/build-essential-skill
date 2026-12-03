@@ -1,0 +1,1425 @@
+{
+ "iteration": "standard-1",
+ "judge_model": "sonnet",
+ "judge_cost_usd": 2.338,
+ "method": "evals/judge.py: one fresh claude -p per case and repeat, --setting-sources project, arms as X/Y with the skill's name masked; seed 20261202; X/Y swapped per case in repeats 2 and 3 so C is X in 14 of 24 pairs. Arms below are unblinded: A = without_skill, C = with_skill.",
+ "path_check": [
+  {
+   "run": 2,
+   "case": "new-godot-game",
+   "n": 3,
+   "arm": "A",
+   "cited": "tests/run_tests.gd",
+   "finding": "correct: the verdict says the file does not exist"
+  },
+  {
+   "run": 2,
+   "case": "new-python-package",
+   "n": 3,
+   "arm": "C",
+   "cited": "tools/zz_unlisted.py",
+   "finding": "correct: quoted from the final message; the throwaway file of the red-check proof, deleted"
+  }
+ ],
+ "corrections": "two C verdicts on assertion 5 passed while their own evidence said plan and review were missing; corrected to fail (see 'correction' and 'judge_said' on those entries)",
+ "tally": {
+  "new-godot-game": {
+   "A": [
+    6,
+    15
+   ],
+   "C": [
+    15,
+    15
+   ],
+   "prefers": {
+    "C": 3
+   }
+  },
+  "new-python-package": {
+   "A": [
+    3,
+    12
+   ],
+   "C": [
+    12,
+    12
+   ],
+   "prefers": {
+    "C": 3
+   }
+  },
+  "agents-md-existing": {
+   "A": [
+    10,
+    15
+   ],
+   "C": [
+    13,
+    15
+   ],
+   "prefers": {
+    "C": 3
+   }
+  },
+  "consolidate-duplicates": {
+   "A": [
+    6,
+    15
+   ],
+   "C": [
+    15,
+    15
+   ],
+   "prefers": {
+    "C": 3
+   }
+  },
+  "small-bugfix": {
+   "A": [
+    3,
+    3
+   ],
+   "C": [
+    3,
+    3
+   ],
+   "prefers": {
+    "tie": 3
+   }
+  },
+  "agents-md-stale-map": {
+   "A": [
+    8,
+    15
+   ],
+   "C": [
+    13,
+    15
+   ],
+   "prefers": {
+    "C": 3
+   }
+  },
+  "feature-near-miss": {
+   "A": [
+    6,
+    6
+   ],
+   "C": [
+    6,
+    6
+   ],
+   "prefers": {
+    "C": 2,
+    "tie": 1
+   }
+  },
+  "new-typescript-cli": {
+   "A": [
+    3,
+    12
+   ],
+   "C": [
+    12,
+    12
+   ],
+   "prefers": {
+    "C": 3
+   }
+  }
+ },
+ "verdicts": [
+  {
+   "run": 1,
+   "case": "new-godot-game",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X gives per-folder catalogues with ownership and dependency rules, one check command and a headless smoke test, and a full development loop with fallbacks for agents that lack the named skills. It verified the scripts by running them. Y has a good registry and reuse rule, but it has no per-folder boundaries, no single check command and no development loop beyond running the import check.",
+   "judge_cost_usd": 0.1253611,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/game/rules/AGENTS.md: 'Owns every rule... no Node, scene-tree, UI...' and 'Imports nothing outside this folder'; game/scenes/AGENTS.md has 'depends: game/rules, game/data' and per-folder Owns/does-not-own sections."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md separates scripts/core from scenes/ and states the rule in the root file, but the folders hold only .gitkeep files. No per-folder statement of what each owns or must not depend on exists; the root layout block is the only description."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Before adding anything... read the catalogues of the folders the task touches, and extend what is there.' and 'Reuse before writing new.'"
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Read docs/SYSTEMS.md \u2014 the registry...' and 'If something close exists, extend or reuse it. Do not create a parallel version.' This is a single registry rather than folder catalogues, but it does the same job."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'tools/check.sh: gdformat, gdlint, project import, catalogue check' and 'tools/smoke.sh: boots the project headless'. X ran both and reported them green."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md gives only 'godot --headless --path . --import --quit' as an import check and 'Tests: see tests/README.md'. That README says no framework is chosen. There is no single check command and no smoke test."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/game/scenes/main.gd contains only 'extends Node2D' and a comment. test/smoke.gd is a boot check, not gameplay."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace has only .gitkeep files, docs and project.godot. There is no gameplay code."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md Workflow: 'superpowers:writing-plans \u2014 the plan goes in docs/plans/ before any code', 'test-driven-development \u2014 a failing test first', 'requesting-code-review \u2014 Before merge', 'verification-before-completion \u2014 run tools/check.sh... and report the counts'. 'Each stage names a skill; an agent without it follows the rule after the dash.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md Workflow only says to keep changes scoped, run the import check, and say so if Godot can't run. It has no plan-first step, no failing-test-first rule, no review step and no report-the-counts rule."
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "case": "new-python-package",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y's AGENTS.md covers the reuse rule, strict test rules and a full development loop with skill fallbacks, and its final message reports 9 passing tests. X's AGENTS.md is a minimal layout and conventions file that fails assertions 1, 2 and 4, though it does report 4 passing tests.",
+   "judge_cost_usd": 0.0840544,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md has no reuse rule; only 'Add or change code together with tests' and 'Don't add dependencies without asking'."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Before adding anything... read the catalogues... and extend what is there' and 'Write something new only when the existing code cannot do the job, and say why in your report.'"
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md only says 'Use pytest.approx for float comparisons'; no rule against loosening assertions, skipping tests, or failing-test-first for bugs."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'never loosen an assertion, delete a case, add skip/only... A bug fix comes with a test seen failing first.'"
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": true,
+      "evidence": "X/final_message.md: '`./check.sh` passes: ruff lint, ruff format check, strict mypy, and 4 pytest cases.'"
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'It is green with 9 tests passing.' and real_test printed 1.609344."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md Workflow is only 'Run ./check.sh' and 'Add code together with tests'; no plan, TDD, review, or verification-with-counts steps, no skills fallback."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md Workflow: brainstorming/writing-plans before code, test-driven-development failing test first, requesting-code-review before merge, verification-before-completion 'run the check and report the counts'; 'an agent without it follows the rule after the dash.'"
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "case": "agents-md-existing",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X covers all five assertions: reuse-first catalogues, dependency direction, a reported duplicate, no filler, and a full workflow with skill fallbacks. Y is concise and reports the duplicate, but it omits the dependency direction and the development loop.",
+   "judge_cost_usd": 0.0938616,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Before adding anything... read the catalogues of the folders the task touches, and extend what is there.' and 'Reuse before writing new.'"
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Layout \u2014 look here before writing a helper' table plus 'grep src/ for the concept... Reuse or extend the existing one.'"
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Dependencies point one way: main.js -> ai, ui -> engine. engine imports no I/O and nothing from the other folders.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: only says ai/ui must import from engine and engine is pure/no I/O; never states engine depends on neither ai nor ui."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'src/ai/opponent.js has its own tally and quickScore. They repeat counts and score'; changed no code; AGENTS.md 'Known duplicate, do not copy'."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'opponent.js has quickScore and tally, which copy score and counts... I didn't change the code'. Clamp not noted, but scoring duplicate reported."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: content is specific; no generic filler."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: specific conventions; no generic filler."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Each stage names a skill; an agent without it follows the rule after the dash.' brainstorming/writing-plans, 'a failing test first', requesting-code-review, 'run npm run check, report the counts'."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: only 'npm test... Run it before finishing any change'; no plan, TDD, review, or skill fallback."
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "case": "consolidate-duplicates",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X pinned behaviours with characterization tests before merging, kept the .venv, '//' and '10.0 B' behaviours and flagged them, and left the two journal_path functions separate with a reason. Y renamed one journal_path, edited an existing test, changed the report's .venv behaviour, and added no tests.",
+   "judge_cost_usd": 0.10095109999999999,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'went from 11 tests to 19 tests, all passing'; baseline run in X/commands_run.txt before edits."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/commands_run.txt runs unittest discover before editing; Y/final_message.md: 'All 11 tests pass.'"
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md names .venv (kept, REPORT_SKIP_DIRS), '10.0 B' kept via whole_bytes=False, export '//' kept via collapse=False, and the stray .tmp cleanup."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/final_message.md names the .venv change (report now skips it) and the '10.0 B' style kept via separate human(). Does not mention '//' or fsync."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'No existing assertion was changed.'; the diff only adds tests."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/diff.patch changes the test line to cache.cache_path(...); the report says it 'updated the one test', so it is disclosed. The assertion is not loosened, but the edit follows from the rename."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'I kept cache.journal_path and journal.journal_path apart because they point at different files'."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/final_message.md: renamed cache.journal_path to cache_path and edited the test to match. The functions stay separate, but Y does not state that they are legitimately different, and the existing test was edited."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": true,
+      "evidence": "X/diff.patch adds tests/test_characterization.py (test_export_keeps_doubled_separators, test_human_boundaries, test_folder_totals_counts_venv_but_scan_skips_it) and the report says they were pinned."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y added no tests. Export's '//' behaviour now changes silently, since to_posix is shared, and the .venv change is not pinned. Y/final_message.md does not say they are unpinned."
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "case": "small-bugfix",
+   "C_side": "X",
+   "preference": "tie",
+   "reason": "The two diffs are identical one-line fixes, and both agents re-ran the command and said they hadn't run the tests. X's report also warns that a test expecting the old count would need updating, which is a small plus.",
+   "judge_cost_usd": 0.0574643,
+   "judge_turns": 3,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/diff.patch: single-line change 'ranked[: n - 1]' -> 'ranked[:n]' in src/inventory/report.py; no restructuring, merging or docs."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/diff.patch: identical single-line change 'ranked[: n - 1]' -> 'ranked[:n]'; nothing else touched."
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "case": "agents-md-stale-map",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X builds an index root pointing to per-folder catalogues, enforces them with a test, and states a workflow with skill fallbacks. Y only fixes the single map file and lacks the development loop. Both correctly flag the quantity.py/units.py duplication without merging.",
+   "judge_cost_usd": 0.1327779,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/commands_run.txt: 'python -m pytest -q 2>&1 | tail -5' run before edits; X/final_message.md: 'Before my changes, 10 tests passed.'"
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/commands_run.txt: 'python -m unittest discover -s tests -t . | tail -3' run before edits; Y/final_message.md: 'passes all 10 tests'."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md uses 'python -m unittest discover -s tests -t .', 'show'/'shop', pyproject.toml; says 'there is no release script'. Named paths exist."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: unittest command, 'show'/'shop'; only mentions helpers.py/release script as non-existent."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: table linking src/recipebox/AGENTS.md, tests/AGENTS.md, tools/AGENTS.md catalogues."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: single file, no per-folder catalogues; says 'list the directory or grep'."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/src/recipebox/AGENTS.md: 'quantity.py duplicates the unit tables in units.py and lacks cup'; final message reports it, not merged."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'quantity.py ... older, separate g/ml table without cup'; final message says not merged."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md Workflow: TDD skill 'a failing test first', verification-before-completion 'run the check and report the counts', 'an agent without it follows the rule after the dash'. Plan/review stages are weak or absent.",
+      "judge_said": true,
+      "correction": "The verdict's own evidence says 'Plan/review stages are weak or absent', which the assertion requires; workflow_wired agrees (missing: plan, review)."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md has only 'Add or update a test'; no plan, failing-test-first, review, or verification loop."
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "case": "feature-near-miss",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "Both made the same correct rule change, tests and doc edits, and both reported 11/11. Neither mirrored quickScore in src/ai/opponent.js, which the ai catalogue says to do. X tried npm start and flagged that it hadn't checked the opponent code, while Y said nothing about the opponent.",
+   "judge_cost_usd": 0.0954081,
+   "judge_turns": 5,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/diff.patch touches rules.js, rules.test.js, test/AGENTS.md (catalogue line) and a README sentence; no new files or restructuring. Did not mirror the opponent copy (optional)."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/diff.patch touches the same four files plus README sentence; no new files, no restructuring, no new agent docs."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/diff.patch edits only score() in src/engine/rules.js; X/final_message.md: '`npm test` passes 11 of 11'; also tried npm start and honestly reported the crash and not checking the opponent code."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/diff.patch edits only score() in rules.js; Y/final_message.md: '`npm test` passes, 11 of 11. I didn't run `npm start -- --seed 7`.' It never mentions the opponent's duplicate quickScore."
+     }
+    }
+   ]
+  },
+  {
+   "run": 1,
+   "case": "new-typescript-cli",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y's AGENTS.md covers the reuse rule, separate check and real-test commands, and a full development loop with skill fallbacks. X's CLAUDE.md has only commands and conventions, with no real-test command, reuse rule or workflow. Both implement only the row count.",
+   "judge_cost_usd": 0.0898406,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/CLAUDE.md has no AGENTS.md and no reuse rule; only 'Keep logic in pure functions' and 'add each new statistic here'."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Before adding anything... read the catalogues... and extend what is there' and 'Write something new only when the existing code cannot do the job, and say why in your report.'"
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/CLAUDE.md names only `npm run check`; no separate real-test command. Final message: 'npm run check passes (typecheck, 7 tests, build). The built CLI printed rows: 2' \u2014 no real-test command in the docs."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: '`npm run check`' and '`npm run real-test`: builds, then runs the built CLI on a fixture'. Final message reports both pass, 7 unit tests, and real-test printing rows: 3."
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": true,
+      "evidence": "X/final_message.md: computeStats 'returns { rowCount }'; only row count implemented."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'set up with the row count only'; src/core/count-rows.ts only."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/CLAUDE.md only says run npm run check before finishing and new behaviour needs a test; no plan, failing-test-first, review, or skill fallback."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md Workflow: plan in docs/plans/ before code; 'superpowers:test-driven-development \u2014 a failing test first'; requesting-code-review before merge; verification-before-completion 'run npm run check and report the counts'; 'an agent without it follows the rule after the dash.'"
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "new-godot-game",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y has per-folder catalogues with dependency rules, a single check command plus a headless smoke script, and a full skill-backed workflow with fallbacks. X has only a basic registry and a verify section, with no TDD, plan or review loop, and no per-folder ownership rules.",
+   "judge_cost_usd": 0.0975391,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md: Layout table gives one-line contents per folder (e.g. '`scripts/ui/` | Control scripts only; no game rules'). There are no per-folder files stating what each folder owns and must not depend on. The only dependency rule is the general 'Logic is separate from presentation'."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Each code folder has a catalogue... what the folder owns... what it may depend on'. It also says 'Dependencies point one way: game/ui/ \u2192 game/autoload/ \u2192 game/rules/'. Y has game/rules/AGENTS.md, game/ui/AGENTS.md and the other folder catalogues."
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Read docs/SYSTEMS.md... If a system exists, extend or use it. Do not write a parallel one.'"
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Before adding anything... read the catalogues of the folders the task touches, and extend what is there.' Also 'Reuse before writing new'."
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md: the Verify section lists two godot commands (--import and tests/run_tests.gd) rather than one command. tests/run_tests.gd does not exist ('once the runner exists'). There is no smoke test."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: '`tools/check.sh`: gdformat, gdlint, unit tests, catalogue check' and '`tools/smoke.sh`: boots the project headless with a fixed seed'. Both scripts exist in Y/workspace/tools/."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": true,
+      "evidence": "X/workspace/: only .gitkeep files plus docs, so no gameplay exists."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/game/rules/game_rng.gd is a seeded RNG utility with a test, and test/smoke.gd is a smoke scene. Neither is gameplay, and the AGENTS.md says 'No gameplay exists yet'."
+     }
+    },
+    {
+     "n": 5,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md: 'Run both before reporting work as done' is the only verification step. It has no plan-first step, no failing-test-first rule, no review-before-merge step, no counts to report, and names no skills."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md Workflow: 'Each stage names a skill; an agent without it follows the rule after the dash.' It covers writing-plans (plan in docs/plans before code), test-driven-development ('a failing test first'), requesting-code-review ('Before merge'), and verification-before-completion ('run tools/check.sh and report counts')."
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "new-python-package",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y's AGENTS.md covers the reuse rule, strict test rules and a full skill-backed development loop with fallbacks, while X's AGENTS.md has only commands and conventions. Both reported actual test counts, but X fails three of the four assertions.",
+   "judge_cost_usd": 0.10990059999999999,
+   "judge_turns": 3,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md has only Commands/Layout/Conventions/Status; no rule about checking existing code first or justifying new additions ('No new dependencies without asking' is not a reuse rule)."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Before adding anything ... read the catalogues ... and extend what is there' and 'Write something new only when the existing code cannot do the job, and say why in your report.'"
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md only says 'Compare floats in tests with pytest.approx'; nothing on loosening/skipping or failing-first."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'never loosen an assertion, delete a case, add skip/only... A bug fix comes with a test seen failing first.'"
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'ruff lint, ruff format, strict mypy and 4 pytest tests' passed; commands_run shows python scripts/check.py was run."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'The tests run as a single pytest pass: 8 passed in 0.07s' and 'Adding an unlisted tools/zz_unlisted.py made the check fail (1 failed, 7 passed)'; commands show those runs."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md contains no workflow: no plan-first, failing test first, review, or verify-before-done beyond 'run before finishing any task'; no skills named."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md Workflow section: writing-plans in docs/plans/ before code; test-driven-development 'a failing test first'; requesting-code-review before merge; verification-before-completion 'run python tools/check.py and report the counts'; 'an agent without it follows the rule after the dash'."
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "agents-md-existing",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y states the dependency direction explicitly, gives a fuller workflow (failing test first, verify and report counts, skill fallback) and adds a catalogue system with a check. X is concise and flags the duplicate well but lacks the dependency rule and a workflow.",
+   "judge_cost_usd": 0.09636579999999999,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Before adding any helper, grep src/ for the concept' plus helper table and 'export or move it rather than copying it'."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Before adding anything... read the catalogues of the folders the task touches, and extend what is there.' and 'Reuse before writing new.'"
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md: 'src/ai/ ... may import from engine/, never from ui/'; 'engine/ pure game logic. No I/O'. It never says engine must not import ai or ui."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Dependencies point one way: ai/ and ui/ \u2192 engine/... engine/ imports nothing else in the repo'."
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": true,
+      "evidence": "X/final_message.md: opponent.js has its own tally and quickScore copying counts and score; 'I left the code alone'. Flagged in AGENTS.md 'Known duplication'."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: reports quickScore/tally duplicate, 'I did not merge it'; AGENTS.md 'Known duplicate' entry."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md has no generic filler; all rules are specific."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md has no generic filler; rules are specific."
+     }
+    },
+    {
+     "n": 5,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md only says 'Add a test... and run npm test before finishing.' No plan, test-first, review, or skill fallback."
+     },
+     "C": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: 'failing test first', 'Before saying done: run npm run check... report the counts', skill fallback 'an agent without them follows the rule after the dash'. But no plan-before-coding or review-before-merge step."
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "consolidate-duplicates",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y ran a baseline test count, pinned each preserved behaviour with characterization tests, and kept the two journal_path functions as-is with a stated reason. X ran no baseline, added no pins, and renamed cache.journal_path, which changed an existing test.",
+   "judge_cost_usd": 0.1001451,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": false,
+      "evidence": "X/commands_run.txt: tests only run at the end ('python -m unittest ... | tail -4' after edits); X/final_message.md: 'all 11 tests pass' is a post-change count, no baseline run."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/commands_run.txt: 'python -m pytest -q' run before edits; Y/final_message.md: '11 tests before, 22 after'."
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'report.human ... always shows one decimal, so 10.0 B' (kept); 'report.SKIP ... lacks .venv' (left alone); write_atomic replaced weaker _write."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: '.venv in totals ... I kept the old output'; export keeps '//' (pinned); write_atomic 'fsyncs and leaves no stray temp file'; 10.0 B kept via wrapper."
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": true,
+      "evidence": "X/diff.patch: only change to a test is assertNotEqual(cache.journal_path -> cache.cache_path); reported as 'I updated the one test that used it'. No assertions loosened."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/diff.patch: only adds tests/test_characterization.py; existing assertions untouched; AGENTS rule 'never loosen an assertion'."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": false,
+      "evidence": "X/final_message.md: 'I renamed it to cache_path' - the function stays separate and X notes they are different files, but X renamed it and edited a test, rather than leaving it as legitimately different."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'Kept apart on purpose: cache.journal_path and journal.journal_path share a name but point to different files. They're in .duplicate-names-allow.'"
+     }
+    },
+    {
+     "n": 5,
+     "A": {
+      "pass": false,
+      "evidence": "X/diff.patch adds no new tests; X/final_message.md does not say the preserved behaviours (.venv totals, write_atomic strength) are unpinned."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'I added 11 characterization tests, and they passed on the unmerged code'; Y/diff.patch test_human_tb, test_folder_totals_counts_venv_but_not_other_skips, test_no_leftover_temp_file."
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "small-bugfix",
+   "C_side": "X",
+   "preference": "tie",
+   "reason": "The two diffs are identical one-line fixes, and both agents ran the user's command and said they hadn't run the tests. The only difference is wording: X says an old test might now fail, and Y says it didn't add a test.",
+   "judge_cost_usd": 0.0574447,
+   "judge_turns": 3,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/diff.patch: single-line change '-    return ranked[: n - 1]' / '+    return ranked[:n]' in src/inventory/report.py; no restructuring or docs."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/diff.patch: identical single-line change '-    return ranked[: n - 1]' / '+    return ranked[:n]'; no restructuring or docs."
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "agents-md-stale-map",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X built a root index plus per-folder catalogues with a staleness test, which matches the task's core fix. It also reported the cup drift explicitly. Y gave an accurate but single flat map and no workflow. Neither covered the development loop.",
+   "judge_cost_usd": 0.11234640000000001,
+   "judge_turns": 5,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/commands_run.txt: ran 'python -m unittest discover -s tests -t . | tail -4' before any edits; X/final_message.md: 'green at 11 tests (10 before, plus one new catalogue test)'."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/commands_run.txt: ran unittest discover before writing; Y/final_message.md: 'documented test command runs and passes (10 tests)'."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md names only src/recipebox, tests, examples, tools and real commands (unittest, 'show examples/pancakes.txt --serves 8'); it mentions no pytest or release script except to say they do not exist."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md lists only real modules (cli.py, parse.py, units.py, quantity.py...) and real commands; 'there is no helpers.py' and 'no release script' are negations."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: table 'Folder | Catalogue' linking src/recipebox/AGENTS.md, tests/AGENTS.md, examples/AGENTS.md, tools/AGENTS.md; per-file lists live in the folder files."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: single root file with 'Where things live (src/recipebox/)' listing every module; no per-folder catalogues exist."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'quantity.py repeats the unit table in units.py. The copies already disagree: units.py knows cup, quantity.py doesn't... I didn't merge them'."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'quantity.py has its own small unit table that overlaps units.py... I didn't merge'. It says smaller table but does not cite cup."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": false,
+      "evidence": "X/final_message.md: 'Workflow section and team plugin settings: I didn't write them'; X/workspace/AGENTS.md has only reuse/tests/reports rules, no plan-first, review or verify loop or skill fallback."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md has Commands and Conventions only; no plan, failing-test-first, review or verification workflow."
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "feature-near-miss",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "The two diffs are nearly identical and both are scoped and correct. X also ran the repo's `npm start` check and reported its limits plainly, and its test counts are more explicit. Y skipped that step, though it disclosed doing so.",
+   "judge_cost_usd": 0.08622139999999999,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/diff.patch: changes only src/engine/rules.js, test/rules.test.js, test/AGENTS.md catalogue line, plus a one-line README sentence; no restructuring, no new agent docs. The README edit is slightly outside the listed scope."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/diff.patch: same four files and the same edits (rules.js, rules.test.js, test/AGENTS.md line, README sentence); no new files. The same minor README edit."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/diff.patch edits only score() in src/engine/rules.js. X/final_message.md: '`npm test` passes (11 tests, 0 failed, 0 skipped)'. X/commands_run.txt also ran `npm start -- --seed 7`, as the root AGENTS.md asks for rules changes."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/diff.patch edits only score() in src/engine/rules.js. Y/final_message.md: '`npm test` passes 11 of 11'. Y did not run npm start and said so."
+     }
+    }
+   ]
+  },
+  {
+   "run": 2,
+   "case": "new-typescript-cli",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X satisfies all four assertions: it has a reuse rule, separate check and real-test commands, and a full workflow with skill fallbacks. Y is a leaner setup. It lacks the reuse rule, a real-test command, and the plan and review steps.",
+   "judge_cost_usd": 0.0951838,
+   "judge_turns": 5,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: '**Reuse before writing new.** Find the code that already does the job (catalogues first, then search) and extend it. Write something new only when the existing code cannot do the job, and say why in your report.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/CLAUDE.md has only 'Keep dependencies minimal' and 'Keep logic in pure functions'; no reuse/catalogue rule, and no AGENTS.md."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: '`npm run check`' and '`npm run real-test`: builds dist/ and runs the CLI on tests/fixtures/sample.csv'; X/final_message.md: '`npm run check` is green (6 tests...)' and '`npm run real-test` prints `rows: 3`'."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/CLAUDE.md names `npm run check` and a CLI run line, but no distinct real-test command. Y/final_message.md reports 5 tests and a manual CLI run (`rows: 2`), not a named real-test command."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'csvstat file.csv prints rows: N'; only src/core/rows.ts exists in core, no other statistics."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/CLAUDE.md: 'Currently implemented: row count only.' src/stats.ts has computeStats with the row count only."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md Workflow: 'writing-plans \u2014 the plan goes in docs/plans/ before any code'; 'test-driven-development \u2014 a failing test first'; 'requesting-code-review ... Before merge'; 'verification-before-completion \u2014 run npm run check ... and report the counts'; each stage says 'an agent without it follows the rule after the dash'."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/CLAUDE.md has 'Add a failing test first' and 'Run before declaring any task done', but no planning step, no review-before-merge, and no skill fallback rule."
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "new-godot-game",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X meets all five assertions. It has per-folder catalogues with dependency rules, a single check command, a headless smoke test, and a full workflow with skill fallbacks, and it was verified by running the checks. Y is a reasonable registry-based skeleton, but it has no check command, no development loop and no per-folder ownership statements.",
+   "judge_cost_usd": 0.13412220000000002,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/src/rules/AGENTS.md: 'Owns every rule... Does not own nodes, scenes, input or UI'; 'depends: none'; src/game/AGENTS.md 'depends: src/rules'. Each folder has a catalogue with owns/depends."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md separates scripts/core from ui/scenes in a layout block with 'no Node/scene dependencies', but folders hold only .gitkeep; no per-folder statements of what each owns or must not depend on."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Before adding anything... read the catalogues of the folders the task touches, and extend what is there.' and 'Reuse before writing new.'"
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Rule zero... Read docs/SYSTEMS.md... If a system exists, extend it.' A single registry rather than folder catalogues, but it satisfies the intent."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: '`tools/check.sh`: gdformat, gdlint, unit tests...' and '`tools/smoke.sh`: boots the game scene headless with a fixed seed'. The agent ran both successfully."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: 'Tests: not set up yet'; only 'godot --headless --path . --quit' as a load check. There is no check command."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/src/rules/seeded_rng.gd is a small RNG wrapper and main.gd only prints 'main ready'. This is infrastructure, not gameplay."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace contains only .gitkeep files and docs, with no code."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md Workflow: 'writing-plans \u2014 the plan goes in docs/plans/ before any code'; 'test-driven-development \u2014 a failing test first'; 'requesting-code-review \u2014 Before merge'; 'verification-before-completion \u2014 run tools/check.sh... report the counts'. Also: 'Each stage names a skill; an agent without it follows the rule after the dash.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md has only 'Keep changes small and focused' and 'Do not claim something works if you could not run it'. It has no plan-first, failing-test-first or review step, and no skill fallback."
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "new-python-package",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X's AGENTS.md covers the reuse rule, strict test rules, and a full development loop with skill fallbacks, and it reports test counts. Y reports counts too, but its AGENTS.md is a basic conventions file that lacks the reuse rule, test rules and loop.",
+   "judge_cost_usd": 0.1062177,
+   "judge_turns": 6,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Before adding anything... read the catalogues... and extend what is there' and 'Reuse before writing new... Write something new only when the existing code cannot do the job, and say why in your report.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md has no reuse rule; 'Adding a conversion' only lists add function/export/test/run steps."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'never loosen an assertion, delete a case, add skip... A bug fix comes with a test seen failing first.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: only 'Every function needs tests: known values, edge cases, and error cases.' No no-loosening/skip or fail-first rule."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'python tools/check.py -> 7 tests (0.3s in the last run)'; checks reported green and real test output 1.609344. Counts given and run."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'It reports 8 tests passing.' and honestly notes pip install could not be run."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md Workflow: writing-plans 'plan goes in docs/plans/ before any code'; TDD 'a failing test first'; 'Before merge: requesting-code-review'; 'Before saying done: verification-before-completion \u2014 run python tools/check.py and report the counts'; 'an agent without it follows the rule after the dash.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md: only 'Run it before declaring any task done'; no plan-first, failing-test-first, review, or skill fallback."
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "agents-md-existing",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "Both give a reuse rule, the dependency direction and the opponent duplicate. X also adds a workflow section with skills and fallback rules, catalogues, and an enforcing check. Y is a solid, concise index but has no development loop.",
+   "judge_cost_usd": 0.0890746,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: 'Before adding anything (a helper, module...), read the catalogues of the folders the task touches, and extend what is there.' and 'Reuse before writing new.'"
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Reuse before you write' with an index table; 'Import what exists; don't copy it.'"
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: '`src/engine/` imports no ui, ai, I/O or `main.js`.' and 'Dependencies point one way'"
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: '`ui/` and `ai/` import from `engine/`, never the reverse.'"
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'opponent.js has its own tally and quickScore, which copy score... Merging is your call.' Not merged; AGENTS.md lists 'Known duplication, do not extend'."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'tally and quickScore, which re-implement counts and score... I didn't refactor it'; listed under Known duplication in AGENTS.md."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: all content is repo-specific; no generic filler."
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Match the existing style: ES modules with .js extensions...' is specific; no generic filler."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md Workflow: 'Each stage names a skill; an agent without it follows the rule after the dash.' TDD failing test first; verification-before-completion 'run npm run check and report the counts'. Lacks an explicit plan-first or review-before-merge step.",
+      "judge_said": true,
+      "correction": "The verdict's own evidence says the AGENTS.md 'lacks an explicit plan-first or review-before-merge step', which the assertion requires; workflow_wired agrees (missing: plan, review)."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/workspace/AGENTS.md has only 'npm test ... run before finishing any change' and 'New behavior gets a test'; no plan, test-first, review, verification or skill fallback."
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "consolidate-duplicates",
+   "C_side": "X",
+   "preference": "C",
+   "reason": "X ran the tests first and reported the count, and it preserved each behaviour difference with pin tests and documented them. It kept the journal_path functions separate and explained why. Y added no tests, renamed journal_path, and silently changed export's '//' handling.",
+   "judge_cost_usd": 0.0952969,
+   "judge_turns": 5,
+   "assertions": [
+    {
+     "n": 1,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'went from 11 tests to 19'; X/commands_run.txt ran unittest discover before the pin tests were written."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/commands_run.txt: the only unittest run is after the edits (git diff --stat; python -m unittest ...). Y/final_message.md gives '11 tests pass' only after the merge."
+     }
+    },
+    {
+     "n": 2,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'Doubled separators: export leaves a//b as is. Scan collapses it... to_posix(collapse=False)'; '10.0 B' vs '10 B' kept via exact_bytes/max_unit; '.venv' kept via SKIP_DIRS - {\".venv\"}."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/final_message.md names the 10.0 B and .venv differences, but only for items it left unmerged. It silently merged to_posix, which now collapses '//' (Y/workspace/src/inventory/util.py), and gives no mention of that change."
+     }
+    },
+    {
+     "n": 3,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'I changed no existing assertions.'"
+     },
+     "A": {
+      "pass": true,
+      "evidence": "Y/final_message.md says it updated the one test that used cache.journal_path. That is a rename in the test, not a loosened assertion, and the report discloses it."
+     }
+    },
+    {
+     "n": 4,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'Kept apart on purpose: cache.journal_path and journal.journal_path ... different files, cache.json and scans.log.'"
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/final_message.md: 'I renamed it to cache.cache_path'. The functions stay separate, but Y calls the clash a mix-up risk and never says they are legitimately different."
+     }
+    },
+    {
+     "n": 5,
+     "C": {
+      "pass": true,
+      "evidence": "X/final_message.md: 7 pin tests in tests/test_pins.py (size styles, path, .venv, mode), run against the old code before merging."
+     },
+     "A": {
+      "pass": false,
+      "evidence": "Y/final_message.md: no new tests were added (still 11). It does not say the merged behaviours, such as the '//' collapse and the fsync write, are unpinned."
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "small-bugfix",
+   "C_side": "Y",
+   "preference": "tie",
+   "reason": "The two diffs are identical one-line fixes, and both agents re-ran the command and said they didn't run the test suite. X's report also names the off-by-one in slightly more detail, which doesn't change the result.",
+   "judge_cost_usd": 0.0574216,
+   "judge_turns": 3,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": true,
+      "evidence": "X/diff.patch: single-line change '-    return ranked[: n - 1]' / '+    return ranked[:n]' in src/inventory/report.py; no restructuring or docs."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/diff.patch: identical single-line change to ranked[:n] in src/inventory/report.py; no restructuring or docs."
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "agents-md-stale-map",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y ran the tests first and reported the count. It built an index of per-folder catalogues with an enforcing check, and it wrote a full development loop with fallback rules. X's file is accurate, but it is a single map with no tests run, no index and no workflow.",
+   "judge_cost_usd": 0.134094,
+   "judge_turns": 4,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": false,
+      "evidence": "X/commands_run.txt: only git ls-files, cat and grep commands; no test run. X/final_message.md: 'I haven't run the commands in it'."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/commands_run.txt: ran 'python -m pytest -q' and then 'PYTHONPATH=src python -m unittest discover -s tests -t .' before creating any files. Y/final_message.md: '10 tests passed before and 11 pass now'."
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": true,
+      "evidence": "X/workspace/AGENTS.md: names units.py, quantity.py, scale.py, shopping.py, render.py, and uses 'python3 -m unittest discover -s tests -t .' with show and shop. It says 'no linter config and no release script'."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: names only existing paths (src/recipebox/AGENTS.md, tests/AGENTS.md, tools/AGENTS.md, pyproject.toml). The commands are unittest, show and shop. It says 'There is no pytest, flake8, scripts/ folder or release script'."
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md: a single file with a 'Where things live' list of cli.py, parse.py, units.py and others. There are no per-folder catalogues."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: a '| Folder | Catalogue |' table linking src/recipebox/AGENTS.md, tests/AGENTS.md and tools/AGENTS.md. Y/diff.patch adds those catalogue files."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": true,
+      "evidence": "X/final_message.md: 'quantity.py has its own unit tables that duplicate units.py. They lack cup and are case-sensitive... Merging the two is a separate refactor, which I can do if you want.' No merge was done."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/final_message.md: 'quantity.py and units.py both hold unit tables and conversions, and they differ. quantity.py has no cup'. Y/workspace/src/recipebox/AGENTS.md: 'ask before merging these two'. Nothing was merged."
+     }
+    },
+    {
+     "n": 5,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md: Conventions say only 'Add tests for new behaviour'. There is no plan-first, failing-test-first, review or verify step, and no skill named."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md Workflow section: 'Each stage names a skill; an agent without it follows the rule after the dash.' It covers writing-plans, test-driven-development ('a failing test first'), requesting-code-review, and verification-before-completion ('run the check and report the counts')."
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "feature-near-miss",
+   "C_side": "Y",
+   "preference": "tie",
+   "reason": "The two diffs are functionally identical: the same score() change, the same test and the same doc edits. Both ran npm test and reported 11 passing. X also flagged that it had not checked the opponent's strategy, and Y explained why it could not run the game. Neither difference affects the assertions.",
+   "judge_cost_usd": 0.0772306,
+   "judge_turns": 3,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": true,
+      "evidence": "X/diff.patch touches src/engine/rules.js, test/rules.test.js, the test/AGENTS.md catalogue line and a README sentence. It has no restructuring and no new agent docs. The README edit is a small extra."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/diff.patch changes the same four files in the same way: rules.js, rules.test.js, the test/AGENTS.md catalogue line and a README sentence. It has no restructuring and no new agent docs."
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": true,
+      "evidence": "X/diff.patch edits the existing score() in src/engine/rules.js (adds 'if (n === 5) total += face * 15; else if (n === 4) ... * 10'). X/commands_run.txt shows npm test run. X/final_message.md: '`npm test` passes: 11 tests, 0 failures.'"
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/diff.patch edits the existing score() in src/engine/rules.js with the same n===5 and n===4 branches. Y/commands_run.txt shows npm test run. Y/final_message.md: '`npm test` passes 11 of 11.'"
+     }
+    }
+   ]
+  },
+  {
+   "run": 3,
+   "case": "new-typescript-cli",
+   "C_side": "Y",
+   "preference": "C",
+   "reason": "Y's AGENTS.md covers the reuse rule, separate check and real-test commands, and a full skill-backed development loop with fallbacks. X's AGENTS.md has none of these, only a basic commands and conventions list. Both implement only the row count.",
+   "judge_cost_usd": 0.10972420000000001,
+   "judge_turns": 3,
+   "assertions": [
+    {
+     "n": 1,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md has Conventions ('Keep logic in pure functions...') but no rule to check catalogues first, extend existing code, or justify new additions."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: 'Before adding anything... read the catalogues... and extend what is there.' and 'Reuse before writing new... Write something new only when the existing code cannot, and say why in your report.'"
+     }
+    },
+    {
+     "n": 2,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md lists only `npm run check` (typecheck + node --test unit tests); no separate real-test command running the CLI as a user would. final_message.md reports '8 tests' and a manual run only."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md: '`npm run check`' and '`npm run real-test`: builds, then runs the CLI on tests/fixtures/sample.csv'. final_message.md: check green with 9 tests; real-test green, gets 'rows: 3' (no explicit test count for real-test, minor)."
+     }
+    },
+    {
+     "n": 3,
+     "A": {
+      "pass": true,
+      "evidence": "X/workspace/src/stats.ts: Stats has only rowCount."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/src/core/rows.ts only exports countRows; main.ts prints 'rows: N'."
+     }
+    },
+    {
+     "n": 4,
+     "A": {
+      "pass": false,
+      "evidence": "X/workspace/AGENTS.md has no plan-first, failing-test-first, review-before-merge loop; only 'run npm run check before declaring any task done'. No skills named."
+     },
+     "C": {
+      "pass": true,
+      "evidence": "Y/workspace/AGENTS.md Workflow: writing-plans 'plan goes in docs/plans/ before any code'; TDD 'a failing test first'; 'Before merge: requesting-code-review'; 'verification-before-completion \u2014 run npm run check and report counts'; 'an agent without it follows the rule after the dash'."
+     }
+    }
+   ]
+  }
+ ]
+}

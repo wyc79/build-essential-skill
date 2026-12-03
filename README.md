@@ -40,7 +40,7 @@ Two more facts surprised us:
 | Root `AGENTS.md` | At most 120 lines: what the project is; the check and real-test commands; an index of the folder catalogues; the dependency direction; the rules for reusing code and for tests; what never to do without asking |
 | `CLAUDE.md` | One line, `@AGENTS.md`, beside every `AGENTS.md`, so Claude Code loads it |
 | Folder catalogues | An `AGENTS.md` of at most 60 lines per code folder. It says what the folder owns, where each file and its main functions are, what it may depend on, how to test it, and the rules for changing it. Updated in the same commit as the files. |
-| Catalogue check | [`check_catalogues.py`](build-essential/scripts/check_catalogues.py), wired into the project's check command. It fails when a file is missing from its catalogue, a named path is gone, a catalogue is too long or not indexed, or a code folder has none. Shown failing once before it counts. |
+| Catalogue check | [`check_catalogues.py`](build-essential/scripts/check_catalogues.py), wired into the project's check command. It fails when a file is missing from its catalogue, a path named in a catalogue or the root `AGENTS.md` is gone, a catalogue is too long or not indexed, or a code folder has none. Shown failing once before it counts. |
 | Check and real-test commands | One command for types, lint, format, unit tests and the catalogue check. One that builds what ships and runs it the way a user would. Tools are picked per ecosystem: TS, Python, C/C++, C#/Unity, Godot, Rust, Go. |
 | Test rules | Baseline first; counts never drop; existing tests are the spec (nothing loosened); bug fixes come with a test seen failing; a pass on retry is a failure; test data is invented |
 | Workflow | A section of the root `AGENTS.md`, one line per stage: shape, plan, build test-first, debug, delegate (at most 3 subagents), review, verify. Each line names the skill you have installed for that stage (superpowers, `karpathy-guidelines`, a TDD skill, `code-winnow`, …), then the rule for an agent without it. Questions go to a tracker, not into TODO comments. |
@@ -149,39 +149,55 @@ Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in th
 3. a no-skill baseline;
 4. the same cases with the skill.
 
-Results for 0.2.2 at Quick depth plus two extra rounds, on sonnet, one run per case:
+Results at Standard depth, round 3, for the 0.2.5 candidate, released as 0.3.0 with only the
+version line changed (2026-12-03):
+`claude-sonnet-5-5` on Claude Code 2.1.335 (native Windows), 8 cases (3 holdouts, 2
+negatives), 3 runs per case per arm:
 
 | | Without the skill | With it |
 |---|---|---|
-| Deterministic checks, 5 cases | 23/46 | 45/46 |
-| Blinded judge's assertions | 5/20 | 19/20 |
-| Judge's preference | | the skill's output in 4 of 5 cases; a tie on the negative case |
-| Trigger queries correct | | 20/20 (one run each) |
-| Cost per set-up | | about 3.5× |
+| Deterministic checks | 121/234 | 231/234 |
+| Blinded judge's assertions | 43/93 | 91/93 |
+| Judge's preference, 24 pairs | never | the skill's output in 19; a tie in 5 |
+| Trigger queries correct, 3 runs each | | 20/20 alone; 20/20 among 5 competing skills |
+| Cost per trial | $0.092 | $0.236 (about 2.6×) |
 | skills-ref reference validator | | valid |
 
-Details, per-case numbers and what still fails are in
-[evals/results/summary.md](evals/results/summary.md).
+**Verdict: release.** Every item of the release gate holds:
+
+- Every run with the skill passes every dev-case check the baseline fails.
+- No holdout regresses.
+- The two negative cases leave the repository alone.
+
+The 3 failed checks with the skill are a regression test that neither arm writes in the
+small bug-fix case, by design. There is no earlier release to compare with. Against the
+previous candidate, the skill passed 231 checks to 227, and the judge preferred it in 7
+pairs and the previous candidate in 4. Details, all three rounds, and what still fails are
+in [evals/results/summary.md](evals/results/summary.md).
 
 ## Known limitations
 
-- **Quick-depth evaluation:** one run per case per arm, one model, five cases. The verdict is
-  provisional.
-- **Clean-up-only requests do not always trigger.** "Dedupe this codebase" with no mention of
-  agents loaded the skill in 4 of 5 and 3 of 5 runs. In the other runs the agent
-  de-duplicated on its own. For such requests, invoke the skill by name (`/build-essential`).
-- **Two rules slipped in single runs.**
-  - One Godot set-up named a headless real test but created no scene for it.
-  - One de-duplication changed a size format for every caller and flagged it, instead of
-    waiting for a decision.
-
-  Check that the real-test command runs, and read "Behaviour differences" in the report.
+- **Evaluated on one model, one agent and one platform:** `claude-sonnet-5-5` through Claude
+  Code on Windows. Codex was not run.
+- **The root-file check skips some paths.** It does not check build output, git-ignored
+  files, paths outside the repository, or slash names with no extension whose first part
+  does not exist (such as `owner/repo`). A dead path of those shapes is not caught.
+- **Check the pin tests a de-duplication report lists.** In one run of three, the report
+  said every kept difference was pinned by a test, and one of them (file permissions) was
+  not.
+- **A question may be answered without the skill.** "How should I organise CLAUDE.md and
+  AGENTS.md across the folders" loaded it in 2 of 3 runs. In the third, the agent answered
+  from general knowledge. Requests that ask only for de-duplication loaded it in every run
+  here, but in 3 of 10 runs on 0.2.2 with an earlier model they did not. If it does not
+  load, invoke it by name (`/build-essential`).
+- **The real-test command is checked to exist, not run, by the evaluation.** Run it once
+  after the set-up, and read "Behaviour differences" in the report.
 - **Workflow lines are pointers.** A teammate without the named skills follows the one-line rule
   beside each name. Committed plugin settings enable the plugins but do not install them.
 - **The catalogue check needs Python.** Repositories that must not depend on Python can port it
   as a test in their own framework, as PalimTeX did in TypeScript.
 - **Hand-written catalogues can still go stale in their prose.** The check catches missing and
-  dead paths, not a description that is wrong.
+  dead paths, in the catalogues and the root `AGENTS.md`, not a description that is wrong.
 - **`find_duplicate_names.py` finds copies by name, and with `--literals`, by shared lists and
   regexes.** The same job written differently needs the mechanism review.
 

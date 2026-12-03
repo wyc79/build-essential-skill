@@ -138,6 +138,41 @@ class CheckCataloguesTest(unittest.TestCase):
         root = make_repo({"src/a.py": ""})
         self.assertIn("AGENTS.md: missing at the repository root", problems(root))
 
+    def test_root_names_a_path_that_does_not_exist(self):
+        index = ROOT_INDEX + "\nRelease with `scripts/release.sh`; tests live in `tests/unit/`.\n"
+        root = make_repo(good_files(**{"AGENTS.md": index, "tests/test_a.py": ""}))
+        found = problems(root)
+        self.assertIn("AGENTS.md: names `scripts/release.sh`, which does not exist", found)
+        self.assertIn("AGENTS.md: names `tests/unit/`, which does not exist", found)
+
+    def test_root_warning_that_names_a_gone_file_still_fails(self):
+        # "There is no `helpers.py`" keeps the dead name in front of every agent that reads the root file.
+        index = ROOT_INDEX + "\nThere is no `helpers.py`: put code in the module that owns the job.\n"
+        self.assertIn("AGENTS.md: names `helpers.py`, which does not exist",
+                      problems(make_repo(good_files(**{"AGENTS.md": index}))))
+
+    def test_root_named_folder_must_exist_and_a_dead_link_fails(self):
+        index = ROOT_INDEX + "\nPlans go in `docs/plans/` before any code. Old notes: [notes](docs/notes.md).\n"
+        found = problems(make_repo(good_files(**{"AGENTS.md": index})))
+        self.assertIn("AGENTS.md: names `docs/plans/`, which does not exist", found)
+        self.assertIn("AGENTS.md: names `docs/notes.md`, which does not exist", found)
+        made = make_repo(good_files(**{"AGENTS.md": index, "docs/plans/README.md": "Plans, one file each.\n",
+                                       "docs/notes.md": ""}))
+        self.assertEqual(problems(made), [])
+
+    def test_root_paths_resolve_like_catalogue_paths(self):
+        # A bare file name counts wherever the file sits; ./ is allowed; the index links resolve.
+        index = ROOT_INDEX + "\nHelpers live in `b.py`; the entry point is `./src/a.py`.\n"
+        self.assertEqual(problems(make_repo(good_files(**{"AGENTS.md": index}))), [])
+
+    def test_root_skips_build_output_ignored_files_and_non_paths(self):
+        index = ROOT_INDEX + (
+            "\nBuild to `dist/cli.js`, run `.venv/bin/python`, read `~/.claude/settings.json`, coverage in"
+            " `coverage.xml`.\nPlugins from `obra/superpowers`; see https://example.com/a/b, `npm run check`,"
+            " `superpowers:brainstorming` and `@scope/pkg`.\n")
+        root = make_repo(good_files(**{"AGENTS.md": index, ".gitignore": "coverage.xml\n"}), git=True)
+        self.assertEqual(problems(root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -74,12 +74,15 @@ def list_files(paths):
         try:
             names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                                    cwd=base, capture_output=True, check=True).stdout.decode("utf-8", "replace")
-            out += [base / n for n in names.split("\0") if n]
+            found = [base / n for n in names.split("\0") if n]
         except (OSError, subprocess.CalledProcessError):
+            found = []
             for dirpath, dirnames, filenames in os.walk(base):
                 dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-                out += [Path(dirpath) / f for f in filenames]
-    return [p for p in out if p.suffix in EXT and p.is_file() and not set(p.parts) & SKIP_DIRS]
+                found += [Path(dirpath) / f for f in filenames]
+        # Only folders inside the tree are skipped: the tree itself may sit under build/, out/ or Temp/.
+        out += [p for p in found if not set(p.relative_to(base).parts) & SKIP_DIRS]
+    return [p for p in out if p.suffix in EXT and p.is_file()]
 
 
 def definitions(files, include_tests=False):

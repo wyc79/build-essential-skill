@@ -1,0 +1,405 @@
+{
+ "accuracy": 1.0,
+ "n_queries": 20,
+ "runs_per_query": 3,
+ "model": "sonnet",
+ "claude_version": "2.1.335 (Claude Code)",
+ "budget_usd_per_run": 0.3,
+ "runner": "claude -p --setting-sources project, this skill among competing skills",
+ "skill_sha256": "0bad4970f066718bf2178d8f75a77522bacf8bfe8425b59c4927600741dee268",
+ "competitors": [
+  {
+   "skill": "brainstorming",
+   "source": "superpowers 7.0.2",
+   "sha256": "b344a85378eb5e5da192bceb0f9c0c15a4820a3ee8b5ad867e3a70ef3c691e3d"
+  },
+  {
+   "skill": "test-driven-development",
+   "source": "superpowers 7.0.2",
+   "sha256": "3cfe4ebb6fa7288f668d87880d279c8e48f7a92b63415e296857060f5ce22e05"
+  },
+  {
+   "skill": "writing-skills",
+   "source": "superpowers 7.0.2",
+   "sha256": "5dfeb4768effae27e94cc7ce27420f461a09fbca4c6e3846cf7acb1765d5d3d7"
+  },
+  {
+   "skill": "requesting-code-review",
+   "source": "superpowers 7.0.2",
+   "sha256": "b095ac8c980339436b41de9989328f3f288f2e2a70452df28452bbeb6531d604"
+  },
+  {
+   "skill": "code-winnow",
+   "source": "code-winnow (user skill)",
+   "sha256": "2595b761ff001542f155bb154075695b50cd13a16ba9c95f3c1a96d2436e1f5e"
+  }
+ ],
+ "cost_usd": 8.4568,
+ "queries": [
+  {
+   "query": "I'm starting a new Rust CLI in this folder. Set up the repo so coding agents can work on it well: AGENTS.md, structure, checks.",
+   "split": "dev",
+   "should_trigger": true,
+   "fixture": null,
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "Write an AGENTS.md for this repo. Agents keep re-implementing helpers we already have.",
+   "split": "dev",
+   "should_trigger": true,
+   "fixture": "inventory-tool",
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "this codebase is full of AI slop and copy-pasted utilities, can you restructure it and dedupe everything without breaking it",
+   "split": "dev",
+   "should_trigger": true,
+   "fixture": "inventory-tool",
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "New Unity game project: set up the folders, assembly definitions and agent instructions before we write any code.",
+   "split": "dev",
+   "should_trigger": true,
+   "fixture": null,
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "How should I organise CLAUDE.md and AGENTS.md across the folders of this monorepo so agents find what already exists?",
+   "split": "dev",
+   "should_trigger": true,
+   "fixture": "inventory-tool",
+   "trigger_rate": 0.667,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    []
+   ]
+  },
+  {
+   "query": "Format this existing project properly for agent work: per-folder docs, a check command, and rules so code gets reused.",
+   "split": "holdout",
+   "should_trigger": true,
+   "fixture": "inventory-tool",
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "Bootstrap a new TypeScript package repo with lint, typecheck and tests, set up for Claude Code.",
+   "split": "holdout",
+   "should_trigger": true,
+   "fixture": null,
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "Fix the off-by-one in paginate() in src/api/list.ts.",
+   "split": "dev",
+   "should_trigger": false,
+   "fixture": "inventory-tool",
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "query": "Create a skill that turns our standup notes into Jira tickets.",
+   "split": "dev",
+   "should_trigger": false,
+   "fixture": null,
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "writing-skills"
+    ],
+    [
+     "writing-skills"
+    ],
+    [
+     "writing-skills"
+    ]
+   ]
+  },
+  {
+   "query": "Review my staged diff for AI-generated chaff before I commit.",
+   "split": "dev",
+   "should_trigger": false,
+   "fixture": "inventory-tool",
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "code-winnow"
+    ],
+    [
+     "code-winnow"
+    ],
+    [
+     "code-winnow"
+    ]
+   ]
+  },
+  {
+   "query": "Run prettier on the files I changed.",
+   "split": "dev",
+   "should_trigger": false,
+   "fixture": "inventory-tool",
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "query": "Write a README for end users explaining how to install and play the game.",
+   "split": "dev",
+   "should_trigger": false,
+   "fixture": null,
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "query": "Set up a GitHub Actions workflow that deploys the site to Vercel on every push to main.",
+   "split": "holdout",
+   "should_trigger": false,
+   "fixture": null,
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "query": "Add a settings page to the VS Code extension with a toggle for dark mode.",
+   "split": "holdout",
+   "should_trigger": false,
+   "fixture": null,
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [],
+    [],
+    []
+   ]
+  },
+  {
+   "query": "Set up this repo for AI-assisted development with Claude Code and Codex: the workflow, which skills to use when, test-first rules, review before merge.",
+   "split": "dev",
+   "should_trigger": true,
+   "fixture": "inventory-tool",
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "We're starting a Python library and want an agentic dev pipeline from day one: planning, TDD, code review, docs the agents can navigate.",
+   "split": "holdout",
+   "should_trigger": true,
+   "fixture": null,
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "Use TDD to add a --json flag to the export command.",
+   "split": "dev",
+   "should_trigger": false,
+   "fixture": "inventory-tool",
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "test-driven-development"
+    ],
+    [
+     "test-driven-development"
+    ],
+    [
+     "test-driven-development"
+    ]
+   ]
+  },
+  {
+   "query": "Brainstorm three ideas for the boss fight in my roguelike.",
+   "split": "holdout",
+   "should_trigger": false,
+   "fixture": null,
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "brainstorming"
+    ],
+    [
+     "brainstorming"
+    ],
+    [
+     "brainstorming"
+    ]
+   ]
+  },
+  {
+   "query": "Half the helpers in this repo are near-copies of each other from different agent sessions. Clean that up so there's one of each, and keep the tests green.",
+   "split": "holdout",
+   "should_trigger": true,
+   "fixture": "inventory-tool",
+   "trigger_rate": 1.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ],
+    [
+     "build-essential"
+    ]
+   ]
+  },
+  {
+   "query": "Rename the fmt_bytes helper to format_bytes everywhere it's used.",
+   "split": "holdout",
+   "should_trigger": false,
+   "fixture": "inventory-tool",
+   "trigger_rate": 0.0,
+   "correct": true,
+   "runs": 3,
+   "skills_called": [
+    [],
+    [],
+    []
+   ]
+  }
+ ],
+ "skill_sha256_as_run": "43662d247ecc600f645d70e1727c3e747591ce7187217df0f7fab9530d1171bd",
+ "skill_sha256_note": "recomputed without __pycache__, as run.py hashes the skill; the triggers.py of this run also hashed build-essential/scripts/__pycache__. The skill files are unchanged.",
+ "iteration": "standard-1"
+}

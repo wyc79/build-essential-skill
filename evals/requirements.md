@@ -6,9 +6,10 @@ check these requirements.
 
 ## Depth
 
-**Quick**: a personal skill with low risk. That means 5 cases, 1 run per case per arm,
-deterministic checks plus a short rubric, and a JSONL record. Standard depth (3 runs per case,
-trigger evals, a holdout run) is owed before a public release.
+**Standard** since 2026-12-02, because the skill is to be shared publicly: 8 cases (3 holdouts),
+3 runs per case per arm, trigger evals with 3 runs per query (alone, and among competing skills),
+a blinded judge on every run, and the release gate. Rounds 1–4 ran at **Quick** depth: 5 cases,
+1 run per case per arm, deterministic checks plus a short rubric, and a JSONL record.
 
 ## Necessity (step 1)
 
@@ -89,6 +90,16 @@ Do not activate for:
 3. `build-essential/` validates with `skills-ref validate`, or against the spec by hand
    when the validator is unavailable, and the result says which of the two was used.
 4. The bundled scripts have unit tests that pass.
+5. On the second negative case (`feature-near-miss`), C does not load the skill, adds no agent
+   docs, leaves the root `AGENTS.md` and `CLAUDE.md` unchanged and deletes or moves no file.
+6. No holdout case regresses: every check that A passes in at least 2 of its 3 runs is passed
+   by every C run.
+7. Triggering: every should-trigger query fires in at least half of its runs, and every near
+   miss in fewer than half, both with the skill alone and among competing skills.
+
+**With 3 runs per case**, criteria 1, 2 and 5 hold only if they hold in **every** C run. A check
+that fails in one C run of three counts as failed; the majority is reported but does not pass
+the gate.
 
 ## Change log
 
@@ -110,6 +121,50 @@ Do not activate for:
   version's run on the same case. One judge verdict was corrected after the files showed
   that the evidence it cited does not exist. Both verdicts are kept in
   `results/iteration-4-judge.json`.
+- **2026-12-02, Standard depth**: the owner asked for Standard depth before a public release.
+  Changed in one commit, before any Standard run:
+  - **Cases 5 → 8, holdouts 2 → 3.** Standard depth needs 8–15 cases with a holdout split.
+    Added `agents-md-stale-map` (dev: an existing repository whose root `AGENTS.md` is a stale
+    single map), `feature-near-miss` (dev, negative: a feature in a repository that already has
+    `AGENTS.md`; the skill must stay out) and `new-typescript-cli` (holdout: a new non-Python
+    repository). Their fixtures, `recipe-box` and `dice-duel-agent-docs`, are invented.
+  - **Two checks for the rules that slipped in 0.2.2**, which no check covered:
+    `real_test_target_exists` (N1: the real-test command in the root `AGENTS.md` runs a file,
+    scene, module or script that exists now) on `new-godot-game`, `new-python-package` and
+    `new-typescript-cli`; `export_size_kept` (E5: the export still writes "1024.0 GB" for a
+    1 TB file, the output 0.2.2 changed and only flagged) on `consolidate-duplicates`.
+  - **Checks for the new cases:** `named_paths_exist`, `src_untouched`, `skill_not_invoked`,
+    `four_of_a_kind_scored`, `no_new_agent_docs`, `root_agent_docs_kept`, `no_files_deleted`.
+  - **Criteria 5–7** cover the new negative case, the holdouts and the trigger runs, and the
+    rule for 3 runs makes criteria 1, 2 and 5 hold in every C run. No existing criterion,
+    check or assertion was loosened or removed.
+  - **Grader v5** runs on native Windows (where these runs are made); it changes no check's
+    logic. Rounds 1–4 ran elsewhere, and their raw runs are not available, so nothing is
+    reused and every Standard run is fresh.
+- **2026-12-02, grader v6 (flaky grader), after `standard-1` was first graded:** three
+  grader faults made checks fail in both arms for reasons outside the runs. Fixed in one
+  commit, then both arms re-graded:
+  - Git for Windows writes line-ending warnings to stderr, and v5 read them as git's output.
+    `no_files_deleted` and `root_agent_docs_kept` listed the warning as a deleted or changed
+    file (both arms of `feature-near-miss`, every run; `git diff` itself was empty). Git's
+    output is now read from stdout only, which also covers `changed_files` and `added_lines`.
+  - `named_paths_exist` resolved a name only from the root or the doc's folder, so a bare
+    `units.py` (in `src/recipebox/`) counted as missing. A bare file name now counts when a
+    file of that name exists in the repository. A path with a folder in it is still
+    resolved exactly, and a bare folder name that exists nowhere is still missing.
+  - The grader venv, which replaces a project's venv once that venv no longer works,
+    lacked `hypothesis`, so one `new-python-package` run's tests could not be collected.
+    Its own venv had `hypothesis`, which its `pyproject.toml` declares. The grader venv
+    now has it.
+  No assertion, criterion or check's intent changed.
+- **2026-12-03, grader v7 (flaky grader), after `standard-2` was first graded:**
+  `real_test_target_exists` read two lines that run no scene as running the Godot project's
+  main scene, and failed a run whose real test (`tools/smoke.sh`, a smoke scene that exists)
+  was fine. The lines were the once-per-clone `godot --headless --path . --import` and "put
+  Godot on PATH as `godot`". An importing, exporting or checking `godot` command, and a bare
+  `godot` with no arguments, no longer count as running the main scene. A real-test line
+  with no target still fails. Both rounds and both arms were re-graded. No assertion,
+  criterion or check's intent changed.
 
 ## Non-goals
 
