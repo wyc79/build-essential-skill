@@ -4,7 +4,7 @@ description: Sets up a new or existing repository so coding agents reuse what ex
 license: MIT
 compatibility: Any Agent Skills runtime and any language. Scripts need Python 3.9+; git is used when present.
 metadata:
-  version: "0.2.2"
+  version: "0.2.3"
 ---
 
 # build-essential
@@ -42,6 +42,8 @@ what must happen; read the linked reference when you reach the step.
   wrap it.
 - **One check command** runs types, lint, format, unit tests and the catalogue check.
 - **One real-test command** builds what ships and runs it the way a user would.
+  Create what it runs now (a smoke scene, a CLI call, a tiny example) and run it once; a command
+  for something that does not exist yet does not count.
 
 **N2. Root `AGENTS.md` and `CLAUDE.md`** ([agents-md.md](references/agents-md.md))
 
@@ -120,7 +122,9 @@ plugin settings in the report rather than writing them.
   (a flag or a limit), never a copy of data the owner already holds (a list, table or pattern).
 - **A clear bug** is fixed in its own commit, with a test seen failing first, and listed as a
   behaviour change.
-- **A user-visible change** waits for the user, with your recommendation.
+- **A user-visible change** waits for the user, with your recommendation. Applying it and
+  flagging it in the report is not waiting: keep the old output behind a parameter until the
+  user decides.
 
 The step is done when every copy in every family has run on the inputs and every difference
 has a row.
