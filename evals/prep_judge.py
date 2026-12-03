@@ -19,8 +19,8 @@ import subprocess
 from pathlib import Path
 
 MASK = "build-essential"
-IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".venv", "node_modules", ".pytest_cache", ".ruff_cache",
-                                ".mypy_cache")
+IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".venv", "node_modules", ".godot", ".pytest_cache",
+                                ".ruff_cache", ".mypy_cache")  # .godot: an engine cache, names past Windows' path limit
 
 
 def git(args, cwd):

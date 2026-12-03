@@ -36,6 +36,18 @@ Write verdict.json in this folder and change nothing else:
 """
 
 
+def place_verdict(case_dir):
+    """A judge that ran `cd X` in its shell writes verdict.json there. Move a lone stray verdict up; return where
+    it was found, or None."""
+    if (case_dir / "verdict.json").is_file():
+        return None
+    stray = [p for p in (case_dir / "X" / "verdict.json", case_dir / "Y" / "verdict.json") if p.is_file()]
+    if len(stray) != 1:
+        return None
+    stray[0].replace(case_dir / "verdict.json")
+    return stray[0].relative_to(case_dir).as_posix()
+
+
 def judge_case(case_dir, args):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
     cmd = [shutil.which("claude") or "claude", "-p", "--setting-sources", "project", "--model", args.model,
@@ -54,9 +66,12 @@ def judge_case(case_dir, args):
         if msg.get("type") == "result":
             result = msg
     (case_dir / "judge_trace.jsonl").write_text(proc.stdout, encoding="utf-8")
+    moved = place_verdict(case_dir)
     meta = {"case": case_dir.name, "model": args.model, "exit_code": proc.returncode,
             "cost_usd": result.get("total_cost_usd"), "num_turns": result.get("num_turns"),
             "duration_s": round(time.time() - start, 1), "verdict_written": (case_dir / "verdict.json").is_file()}
+    if moved:
+        meta["verdict_moved_from"] = moved
     (case_dir / "judge_run.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta
 
@@ -95,6 +110,13 @@ def main():
     cases = sorted(p for p in args.judge_dir.iterdir() if (p / "task.md").is_file())
     if args.check_paths:
         for case_dir in cases:
+            moved = place_verdict(case_dir)
+            if moved:
+                print(f"{case_dir.name}: verdict.json moved up from {moved}")
+                meta_file = case_dir / "judge_run.json"
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                meta.update(verdict_written=True, verdict_moved_from=moved)
+                meta_file.write_text(json.dumps(meta, indent=2), encoding="utf-8")
             if not (case_dir / "verdict.json").is_file():
                 print(f"{case_dir.name}: no verdict.json")
                 continue
