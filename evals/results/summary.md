@@ -3,8 +3,8 @@
 ## Standard depth, round 3: the 0.2.5 candidate (2026-12-03)
 
 **Verdict: release.** Every item of the release gate and all seven acceptance criteria hold.
-The two dev checks that failed in round 2 pass in every run. The proposed version is 0.3.0,
-waiting for the owner's go-ahead. Nothing is tagged or pushed.
+The two dev checks that failed in round 2 pass in every run. Released as 0.3.0 with the
+owner's go-ahead. The release differs from the tested candidate only in its version line.
 
 | Measure | 0.2.5 (C) | Without the skill (A) | 0.2.4 (C, round 2) |
 |---|---|---|---|
@@ -157,15 +157,11 @@ A second blinded judge compared each 0.2.5 run with the 0.2.4 run of the same re
 | Round 3 judge against 0.2.4, 18 sessions | $1.931 |
 | **Total** | **$46.05** |
 
-### Next step
+### Release
 
-The owner decides whether to release this as 0.3.0. That means:
-
-1. Set `version` in `SKILL.md`. The content then differs from the tested `158c85d2…` in
-   that one metadata line only.
-2. Merge, tag and push.
-
-None of this has been done.
+With the owner's go-ahead, `version` in `SKILL.md` was set to 0.3.0. That line is the only
+difference from the tested content (`158c85d2…`). The `standard-eval` branch was merged into
+`main` and pushed. No tag was made.
 
 ## Standard depth, round 2: the 0.2.4 candidate (2026-12-03)
 

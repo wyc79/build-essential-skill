@@ -4,7 +4,7 @@ description: Sets up a new or existing repository so coding agents reuse what ex
 license: MIT
 compatibility: Any Agent Skills runtime and any language. Scripts need Python 3.9+; git is used when present.
 metadata:
-  version: "0.2.5"
+  version: "0.3.0"
 ---
 
 # build-essential
