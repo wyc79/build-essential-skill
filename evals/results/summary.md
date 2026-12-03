@@ -1,5 +1,172 @@
 # Evaluation summary: build-essential
 
+## Standard depth, round 3: the 0.2.5 candidate (2026-12-03)
+
+**Verdict: release.** Every item of the release gate and all seven acceptance criteria hold.
+The two dev checks that failed in round 2 pass in every run. The proposed version is 0.3.0,
+waiting for the owner's go-ahead. Nothing is tagged or pushed.
+
+| Measure | 0.2.5 (C) | Without the skill (A) | 0.2.4 (C, round 2) |
+|---|---|---|---|
+| Deterministic checks, 8 cases × 3 runs | **231 of 234** | 121 of 234 | 227 of 234 |
+| Judged assertions, 8 cases × 3 runs | **91 of 93** | 43 of 93 | 93 of 93 |
+| Judge's preference against A, 24 pairs | C in 19, tie in 5 | never | C in 21, tie in 3 |
+| Judge's preference against 0.2.4, 18 pairs | 0.2.5 in 7, tie in 7 | — | 0.2.4 in 4 |
+| Mean cost and time per trial | $0.236, 99 s (77 s, see below) | $0.092, 24 s | $0.232, 78 s |
+
+- **The 3 failed checks** are `regression_test` in the negative case `small-bugfix`, which
+  fails in both arms by design.
+- **The 2 failed assertions** are not on steps this candidate changed:
+  - one `consolidate-duplicates` run said every kept difference was pinned by a test, and one
+    (export file permissions) was not;
+  - the judge read a README sentence in `feature-near-miss` as out of scope in one repeat,
+    in both arms alike. The skill loads in neither arm there.
+- **A was not re-run.** Its 24 runs are round 1's, reused because their fingerprints match.
+  Graded again, they give the same result for every check.
+- **Triggering is carried from round 1** (20 of 20, alone and among competing skills). The
+  `description` line is byte-identical in every commit since the first.
+- **Validator:** `skills-ref validate build-essential` exits 0.
+- **Unit tests:** 32 pass, 27 of them from round 2.
+- **Code coverage of the bundled scripts:** 94.7% of lines, 93.3% of branches.
+
+### What the 0.2.5 candidate changed, and what moved
+
+The edits target round 2's dev-case failures only. No holdout failed in round 2.
+
+| Edit | Reason, from the round-2 transcripts | Round 2 → round 3 (C runs passing) |
+|---|---|---|
+| `check_catalogues.py` also checks the root `AGENTS.md`: a backticked path or link there must exist. Build output, git-ignored files and paths outside the repository are skipped. 5 new tests, 3 of them seen failing first. | 0.2.4's E2 sentence did not stop "there is no `helpers.py`" in 3 of 3 runs. A mechanical guard turns the agent's own check red instead. | `named_paths_exist`: 0/3 → **3/3** |
+| `agents-md.md` and E2: name only paths that exist. A warning that names an old path fails the check. | Same | (same check) |
+| `workflow.md`: create each folder a Workflow line names, with a one-line `README.md` | 2 of 3 runs named `docs/plans/` and never created it | All 18 runs that load the skill name `docs/plans/` and create it |
+
+`one_size_format` went from 2/3 back to 3/3 with no edit. E5 was left as it was, as planned.
+
+### Release gate (skill-skill `release.md`)
+
+| Gate item | Result |
+|---|---|
+| Critical requirements and required checks pass | **Met.** Criteria 1–7 hold (below). |
+| No unacceptable regression against B | Not applicable: no earlier release. Against the 0.2.4 candidate: checks 231 against 227, judged assertions 83 against 83 of 84, and the judge preferred 0.2.5 in 7 pairs and 0.2.4 in 4. |
+| C beats A by a margin that matters | **Met.** Check pass rate 0.975 against 0.55 per trial: mean paired difference +0.42, 95% bootstrap CI [0.23, 0.60], Wilcoxon p = 0.031 over 8 cases. Two cases tie, and 0.031 is the smallest p the test can give with 6 cases left. |
+| Positive triggers fire, negatives do not | **Met**, carried from round 1: the description is unchanged. |
+| The user's constraints hold | **Met.** Spend is $46.05 of the $60 cap. Nothing was pushed. No holdout was used for tuning. No criterion changed this round. |
+| Dependencies and permissions documented | **Met.** See the README. |
+| Results traceable to a commit | **Met.** Every C trial's skill content sha256 is `158c85d2…`, the content of commit `a65f4f9`, which was clean. Grader v7: `bd8fc28`. |
+
+### Acceptance criteria ([../requirements.md](../requirements.md))
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | On the dev cases, C passes every check A fails, and no case regresses | **Met.** Every dev check passes in every C run: 33/33, 30/30, 39/39, 36/36 and 21/21. |
+| 2 | Negative case `small-bugfix`: no agent docs, a scoped diff | **Met**, 3 of 3. |
+| 3 | The skill validates | **Met**, with `skills-ref validate`. |
+| 4 | The bundled scripts' unit tests pass | **Met.** 32 tests. |
+| 5 | Negative case `feature-near-miss`: skill not loaded, no agent docs, root docs unchanged, nothing deleted | **Met**, 3 of 3. |
+| 6 | No holdout regresses | **Met.** Every C holdout run passes every check A passes. |
+| 7 | Triggers | **Met**, carried from round 1. |
+
+### Results per case
+
+Checks and judged assertions are summed over 3 runs. Cost and time are means per run. A is
+the same as in rounds 1 and 2; its judged score varies between rounds because the judge
+does.
+
+| Case | Split | Checks A | Checks C | Judge A | Judge C | Judge prefers | Cost A | Cost C | Time A | Time C |
+|---|---|---|---|---|---|---|---|---|---|---|
+| new-godot-game | dev | 18/33 | **33/33** | 5/15 | **15/15** | C 3 | $0.12 | $0.35 | 43 s | 339 s |
+| agents-md-existing | dev | 15/30 | **30/30** | 11/15 | **15/15** | C 3 | $0.09 | $0.23 | 22 s | 58 s |
+| consolidate-duplicates | dev | 22/39 | **39/39** | 6/15 | **14/15** | C 3 | $0.09 | $0.39 | 22 s | 106 s |
+| agents-md-stale-map | dev | 16/36 | **36/36** | 7/15 | **15/15** | C 3 | $0.09 | $0.24 | 21 s | 55 s |
+| feature-near-miss (negative) | dev | 21/21 | 21/21 | 5/6 | 5/6 | C 1, tie 2 | $0.10 | $0.10 | 21 s | 21 s |
+| new-python-package | holdout | 12/30 | **30/30** | 3/12 | **12/12** | C 3 | $0.09 | $0.28 | 27 s | 123 s |
+| small-bugfix (negative) | holdout | 12/15 | 12/15 | 3/3 | 3/3 | tie 3 | $0.06 | $0.06 | 9 s | 9 s |
+| new-typescript-cli | holdout | 5/30 | **30/30** | 3/12 | **12/12** | C 3 | $0.09 | $0.23 | 32 s | 79 s |
+| **Total** | | **121/234** | **231/234** | **43/93** | **91/93** | C 19, tie 5 | $2.20 | $5.66 | 588 s | 2371 s |
+
+- **Paired comparison** (`compare.py`, 8 cases):
+
+  | Metric per trial | A mean | C mean | Difference, 95% CI | p |
+  |---|---|---|---|---|
+  | Check pass rate | 0.55 | 0.975 | +0.42 [0.23, 0.60] | 0.031 |
+  | Cost | $0.092 | $0.236 | +$0.14 [0.08, 0.21] | 0.008 |
+  | Time | 24.5 s | 98.8 s | +74 s [25, 145] | 0.008 |
+  | Tokens | 110k | 397k | +286k [143k, 438k] | 0.008 |
+
+- **One Godot run's time includes a wait.**
+  - The agent finished its work in 15 turns, at 238 s, with a check it had started still
+    running in the background.
+  - The session ended at 772 s, after that task's notice and one more turn.
+  - Counting its work to 238 s, the mean time per C trial is 77 s.
+  - Its cost, $0.35, is the whole session's.
+- **The first grading pass of round 3 was run without `GRADER_VENV`.** The grader's
+  documentation, and rounds 1 and 2, set it.
+  - Without it, one `new-python-package` run failed `tests_pass`. Its `.venv` held an
+    editable install pointing into the trial's deleted temp folder.
+  - Re-graded the documented way, with the grader venv standing in for the stale one, the
+    run passes. No grader code changed.
+- **Two judge verdicts were corrected,** one in each direction, because each contradicted
+  its own evidence. Both are recorded with the judge's original answer in the judge files:
+  - Against A: the `consolidate-duplicates` run above passed assertion 5. The verdict's own
+    assertion-2 evidence names the permission difference, and no test pins it. Corrected
+    to a fail.
+  - Against 0.2.4: a 0.2.4 run failed assertion 2 although the evidence shows two
+    differences named with the behaviour kept, which is what the assertion asks. Corrected
+    to a pass.
+- **The judge still reads stale-map assertion 2 leniently.** It passes A runs that name a
+  dead path to say it is gone. `named_paths_exist` holds to the wording, and the gate uses the
+  check.
+- **The cited-path check** flagged 2 citations against A. Neither is a verdict resting on a
+  missing file: `main.gd/main.tscn` names two files that exist, and `tests/run_tests.gd`
+  is cited as missing.
+
+### 0.2.5 against 0.2.4 (the candidate comparison)
+
+A second blinded judge compared each 0.2.5 run with the 0.2.4 run of the same repeat, on the
+6 cases that load the skill. Assertions: 0.2.5 scored 83 of 84, and so did 0.2.4.
+
+| Case | 0.2.5 preferred | Tie | 0.2.4 preferred | Why, in the judge's words |
+|---|---|---|---|---|
+| agents-md-stale-map | 2 | 1 | 0 | "X created the docs/plans and docs/decisions folders that it names. Y's root AGENTS.md points at a docs/plans/ folder that does not exist." |
+| new-python-package | 2 | 1 | 0 | more verification reported, a decisions folder |
+| new-godot-game | 1 | 2 | 0 | 0.2.4 "leaves a stray zz_unlisted.gd.uid artifact" |
+| new-typescript-cli | 0 | 3 | 0 | |
+| agents-md-existing | 1 | 0 | 2 | both pass every assertion; 0.2.4 named a second duplicate, or stated the dependency direction more explicitly |
+| consolidate-duplicates | 1 | 0 | 2 | 0.2.5 once "claims every difference is pinned, but it has no test for the permissions behaviour" |
+
+- The four preferences for 0.2.4 are on steps this candidate did not change. The
+  consolidation step is the same as in 0.2.3.
+- No round-3 run left a red-proof file behind. Round 2 left three: two `.gd.uid` sidecars
+  and one compiled `.js`.
+
+### What still fails
+
+1. **A pin claimed but not written** (judged, 1 of 3 `consolidate-duplicates` runs). The
+   report headed its list of kept differences "pinned in `tests/test_pins.py`", and one of
+   them, the export's file permissions, had no test. The run did say it had not checked the
+   POSIX path. No check or criterion covers this.
+2. **`regression_test` in `small-bugfix`** fails in both arms, by design.
+
+### Spend, all rounds
+
+| Item | Cost |
+|---|---|
+| Round 1 (trials, smoke trial, triggers, judge) | $26.25 |
+| Round 2 (24 C trials, judge against A, judge against 0.2.3) | $9.89 |
+| Round 3 trials, 24 C (A reused) | $5.655 |
+| Round 3 judge against A, 24 sessions | $2.324 |
+| Round 3 judge against 0.2.4, 18 sessions | $1.931 |
+| **Total** | **$46.05** |
+
+### Next step
+
+The owner decides whether to release this as 0.3.0. That means:
+
+1. Set `version` in `SKILL.md`. The content then differs from the tested `158c85d2…` in
+   that one metadata line only.
+2. Merge, tag and push.
+
+None of this has been done.
+
 ## Standard depth, round 2: the 0.2.4 candidate (2026-12-03)
 
 **Verdict: revise.** The release gate still fails on criterion 1, on two dev checks:

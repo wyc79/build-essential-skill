@@ -149,33 +149,41 @@ Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in th
 3. a no-skill baseline;
 4. the same cases with the skill.
 
-Results at Standard depth, round 2, for the 0.2.4 candidate (2026-12-03):
+Results at Standard depth, round 3, for the 0.2.5 candidate (2026-12-03):
 `claude-sonnet-5-5` on Claude Code 2.1.335 (native Windows), 8 cases (3 holdouts, 2
 negatives), 3 runs per case per arm:
 
 | | Without the skill | With it |
 |---|---|---|
-| Deterministic checks | 121/234 | 227/234 |
-| Blinded judge's assertions | 48/93 | 93/93 |
-| Judge's preference, 24 pairs | never | the skill's output in 21; a tie in 3 |
+| Deterministic checks | 121/234 | 231/234 |
+| Blinded judge's assertions | 43/93 | 91/93 |
+| Judge's preference, 24 pairs | never | the skill's output in 19; a tie in 5 |
 | Trigger queries correct, 3 runs each | | 20/20 alone; 20/20 among 5 competing skills |
-| Cost per trial | $0.092 | $0.232 (about 2.5×) |
+| Cost per trial | $0.092 | $0.236 (about 2.6×) |
 | skills-ref reference validator | | valid |
 
-**Verdict: revise.** The release gate requires every run with the skill to pass every
-dev-case check the baseline fails. Two checks still miss. All 3 runs on a repository with a
-stale `AGENTS.md` still name a path that does not exist, mostly to warn that it is gone. One
-de-duplication run kept a copy of a unit table. There is no earlier release to compare with.
-Details, both rounds, and what still fails are in
-[evals/results/summary.md](evals/results/summary.md).
+**Verdict: release.** Every item of the release gate holds:
+
+- Every run with the skill passes every dev-case check the baseline fails.
+- No holdout regresses.
+- The two negative cases leave the repository alone.
+
+The 3 failed checks with the skill are a regression test that neither arm writes in the
+small bug-fix case, by design. There is no earlier release to compare with. Against the
+previous candidate, the skill passed 231 checks to 227, and the judge preferred it in 7
+pairs and the previous candidate in 4. Details, all three rounds, and what still fails are
+in [evals/results/summary.md](evals/results/summary.md).
 
 ## Known limitations
 
 - **Evaluated on one model, one agent and one platform:** `claude-sonnet-5-5` through Claude
   Code on Windows. Codex was not run.
-- **A rewritten `AGENTS.md` may still name dead paths**, as warnings ("there is no
-  `helpers.py`"), or name a plans folder (`docs/plans/`) that does not exist yet. This
-  happened in all 3 runs on a stale repository. Check the paths the root file names.
+- **The root-file check skips some paths.** It does not check build output, git-ignored
+  files, paths outside the repository, or slash names with no extension whose first part
+  does not exist (such as `owner/repo`). A dead path of those shapes is not caught.
+- **Check the pin tests a de-duplication report lists.** In one run of three, the report
+  said every kept difference was pinned by a test, and one of them (file permissions) was
+  not.
 - **A question may be answered without the skill.** "How should I organise CLAUDE.md and
   AGENTS.md across the folders" loaded it in 2 of 3 runs. In the third, the agent answered
   from general knowledge. Requests that ask only for de-duplication loaded it in every run
@@ -188,7 +196,7 @@ Details, both rounds, and what still fails are in
 - **The catalogue check needs Python.** Repositories that must not depend on Python can port it
   as a test in their own framework, as PalimTeX did in TypeScript.
 - **Hand-written catalogues can still go stale in their prose.** The check catches missing and
-  dead paths, not a description that is wrong.
+  dead paths, in the catalogues and the root `AGENTS.md`, not a description that is wrong.
 - **`find_duplicate_names.py` finds copies by name, and with `--literals`, by shared lists and
   regexes.** The same job written differently needs the mechanism review.
 
