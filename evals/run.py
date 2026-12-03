@@ -230,7 +230,11 @@ def run_trial(case, condition, run_no, args, out_root, planned_fp):
     injected = ws / ".claude" / "skills"  # drop only the skill under test, keep anything the agent wrote
     shutil.copytree(ws, run_dir / "outputs", dirs_exist_ok=True,
                     ignore=lambda d, names: [args.skill_dir.name] if Path(d) == injected else [])
-    rmtree(ws)
+    cleanup_error = None
+    try:
+        rmtree(ws)
+    except OSError as exc:  # a process the agent left running can hold the folder (seen: a headless Godot)
+        cleanup_error = repr(exc)
 
     result, tools, bash, skills, ran_version = summarize_trace(trace)
     # Record what actually ran: the skill copy's hash and the CLI version from the session's init message.
@@ -262,7 +266,7 @@ def run_trial(case, condition, run_no, args, out_root, planned_fp):
         "result_subtype": result.get("subtype"), "is_error": result.get("is_error"),
         "num_turns": result.get("num_turns"), "budget_usd": args.budget,
         "skills_invoked": skills, "tool_counts": tools, "bash_commands": bash,
-        "final_message": result.get("result"),
+        "final_message": result.get("result"), "cleanup_error": cleanup_error,
     }, indent=2))
     return f"{case['id']}/{condition}/run-{run_no}: exit={proc.returncode} {result.get('subtype')} " \
            f"turns={result.get('num_turns')} cost={result.get('total_cost_usd')} skills={skills}"
