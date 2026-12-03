@@ -157,6 +157,14 @@ the gate.
     Its own venv had `hypothesis`, which its `pyproject.toml` declares. The grader venv
     now has it.
   No assertion, criterion or check's intent changed.
+- **2026-12-03, grader v7 (flaky grader), after `standard-2` was first graded:**
+  `real_test_target_exists` read two lines that run no scene as running the Godot project's
+  main scene, and failed a run whose real test (`tools/smoke.sh`, a smoke scene that exists)
+  was fine. The lines were the once-per-clone `godot --headless --path . --import` and "put
+  Godot on PATH as `godot`". An importing, exporting or checking `godot` command, and a bare
+  `godot` with no arguments, no longer count as running the main scene. A real-test line
+  with no target still fails. Both rounds and both arms were re-graded. No assertion,
+  criterion or check's intent changed.
 
 ## Non-goals
 

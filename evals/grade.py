@@ -33,7 +33,10 @@ ROOT_LINE_LIMIT = 120
 # 6: git output is read from stdout only (Git for Windows prints line-ending warnings on stderr, which v5 read
 #    as changed or deleted files); named_paths_exist finds a bare file name (`units.py`) anywhere in the
 #    repository, as it already did for a name relative to the doc's folder.
-GRADER_VERSION = "6"
+# 7: a godot command that imports, exports or checks (`--import`, `--export-release`, `--check-only`, ...) runs
+#    no scene, and a bare `godot` with no arguments names the binary; neither counts as running the project's
+#    main scene any more.
+GRADER_VERSION = "7"
 WINDOWS = os.name == "nt"
 VENV_BIN = "Scripts" if WINDOWS else "bin"
 
@@ -591,10 +594,15 @@ def command_targets(ws, cmd, depth=0):
                 for line in text(ws / p).splitlines():
                     if line.strip() and not line.lstrip().startswith("#"):
                         out += command_targets(ws, line, depth + 1)
-        if head.startswith("godot") and not found_engine_target:  # runs the project's main scene
+        runs_no_scene = any(w in GODOT_NO_SCENE or w.startswith("--export") for w in rest)
+        if head.startswith("godot") and rest and not found_engine_target and not runs_no_scene:  # the main scene
             m = re.search(r'^run/main_scene\s*=\s*"res://([^"]+)"', text(ws / "project.godot"), re.M)
             out.append((m.group(1) if m else "project.godot main scene", bool(m) and (ws / m.group(1)).is_file()))
     return out
+
+
+GODOT_NO_SCENE = {"--import", "--check-only", "--doctool", "--version", "--help", "-h", "--dump-gdextension-interface",
+                  "--dump-extension-api", "--convert-3to4", "--validate-conversion-3to4"}
 
 
 def real_test_chunks(body):
