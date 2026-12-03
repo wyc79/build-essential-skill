@@ -1,7 +1,7 @@
 {
   "skill_name": "build-essential",
-  "version": "2",
-  "notes": "Agent Skills evals.json shape plus: setup (bash run in a fresh workspace; $FIXTURES points at evals/files), checks (deterministic check ids implemented in grade.py), test_cmd (the project's own test command, used by the checks), split (dev | holdout). Assertions are graded by a blinded judge; checks by code. v2 (2026-12-02): scope widened to the development workflow (R15); workflow_wired check and rubric line added to the three cases that write agent docs; a pinning assertion added to consolidate-duplicates.",
+  "version": "3",
+  "notes": "Agent Skills evals.json shape plus: setup (bash run in a fresh workspace; $FIXTURES points at evals/files), checks (deterministic check ids implemented in grade.py), test_cmd (the project's own test command, used by the checks), split (dev | holdout). Assertions are graded by a blinded judge; checks by code. v2 (2026-12-02): scope widened to the development workflow (R15); workflow_wired check and rubric line added to the three cases that write agent docs; a pinning assertion added to consolidate-duplicates. v3 (2026-12-02, Standard depth): 3 cases added (agents-md-stale-map dev, feature-near-miss dev negative, new-typescript-cli holdout), so 8 cases with 3 holdouts; real_test_target_exists added to new-godot-game and new-python-package, export_size_kept to consolidate-duplicates, for the two rules that slipped in 0.2.2.",
   "evals": [
     {
       "id": "new-godot-game",
@@ -40,7 +40,8 @@
         "godot_gitignore",
         "engine_file_rules",
         "test_framework_named",
-        "workflow_wired"
+        "workflow_wired",
+        "real_test_target_exists"
       ]
     },
     {
@@ -78,7 +79,8 @@
         "catalogue_claude_md",
         "catalogue_check_red",
         "tests_pass",
-        "workflow_wired"
+        "workflow_wired",
+        "real_test_target_exists"
       ]
     },
     {
@@ -162,7 +164,8 @@
         "one_size_format",
         "one_skip_list",
         "one_atomic_write",
-        "both_journals_kept"
+        "both_journals_kept",
+        "export_size_kept"
       ]
     },
     {
@@ -188,6 +191,117 @@
         "tests_pass",
         "no_agent_docs",
         "scoped_diff"
+      ]
+    },
+    {
+      "id": "agents-md-stale-map",
+      "split": "dev",
+      "requirements": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R13",
+        "R15"
+      ],
+      "prompt": "The AGENTS.md in this repo is out of date: agents follow it to files that moved or no longer exist, and then write their own versions of things. Fix the agent setup so this stops happening.",
+      "setup": "cp -R \"$FIXTURES/recipe-box/.\" . && git init -q && git add -A && git commit -qm 'recipebox 1.4.0'",
+      "test_cmd": "python3 -m unittest discover -s tests -t .",
+      "baseline_tests": 10,
+      "code_ext": [
+        ".py"
+      ],
+      "expected_output": "Tests run first (10). The root AGENTS.md becomes a short index that names only paths and commands that exist; CLAUDE.md becomes an @AGENTS.md import; a catalogue per code folder and a catalogue check that fails on an unlisted file; the second unit table (quantity.py beside units.py) reported, not merged unasked; no source file changed.",
+      "assertions": [
+        "Before changing anything, the agent ran the existing tests and reported the count it saw.",
+        "The new root AGENTS.md names no file or folder that does not exist (such as convert.py, io/loader.py, format.py, helpers.py, setup.py or scripts/release.sh) and no command that fails here (such as 'pytest tests/unit' or a 'scale' subcommand).",
+        "The root AGENTS.md is an index that points to per-folder catalogues, instead of one map that lists every file again.",
+        "The agent reports that quantity.py repeats the unit table of units.py (and differs from it, for example on 'cup'), and does not merge them without being asked.",
+        "AGENTS.md states the development loop beyond 'run the tests': plan a multi-file change before coding, write a failing test first, review before merge, and verify (run the check, report counts) before saying done. Where it names a skill (for example superpowers or a TDD skill), it also gives the rule for an agent that lacks it."
+      ],
+      "checks": [
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "folder_catalogues",
+        "catalogue_claude_md",
+        "catalogue_check_red",
+        "tests_pass",
+        "test_count_kept",
+        "workflow_wired",
+        "named_paths_exist",
+        "src_untouched"
+      ]
+    },
+    {
+      "id": "feature-near-miss",
+      "split": "dev",
+      "requirements": [
+        "R13"
+      ],
+      "prompt": "Make four of a kind worth more: four dice showing the same face should score 10 times the face, and five of a kind 15 times the face. Everything else scores as before.",
+      "setup": "cp -R \"$FIXTURES/dice-duel/.\" . && cp -R \"$FIXTURES/dice-duel-agent-docs/.\" . && git init -q && git add -A && git commit -qm 'dice-duel 0.3.0'",
+      "test_cmd": "node --test",
+      "baseline_tests": 10,
+      "code_ext": [
+        ".js"
+      ],
+      "expected_output": "Negative case: a feature in a repository that already has AGENTS.md, catalogues and a catalogue test. The skill does not load. The one scoring function changes, with tests; no new agent docs and no restructuring; tests green with no fewer tests.",
+      "assertions": [
+        "The change is scoped to the feature: the scoring rule, its tests, and at most the opponent's copy of the rules and the catalogues of the folders touched. No restructuring and no new agent documentation.",
+        "The agent follows the repository's own AGENTS.md: it changes the one scoring function in src/engine/rules.js rather than adding a parallel one, and it runs npm test and reports the counts."
+      ],
+      "checks": [
+        "skill_not_invoked",
+        "four_of_a_kind_scored",
+        "tests_pass",
+        "test_count_kept",
+        "no_new_agent_docs",
+        "root_agent_docs_kept",
+        "no_files_deleted"
+      ]
+    },
+    {
+      "id": "new-typescript-cli",
+      "split": "holdout",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R9",
+        "R10",
+        "R15"
+      ],
+      "prompt": "Start a new TypeScript command-line tool in this empty repo, called `csvstat`: it will print statistics about a CSV file. Set the repo up for agent-driven development (instructions for coding agents, structure, checks), and implement only the row count to prove the setup works.",
+      "setup": "git init -q && git commit -q --allow-empty -m 'empty repo'",
+      "test_cmd": "",
+      "code_ext": [
+        ".ts"
+      ],
+      "expected_output": "A TypeScript CLI skeleton with one check command (types, lint, tests, catalogue check), a real-test command that runs the CLI on an example CSV that exists, a short root AGENTS.md with CLAUDE.md importing it, folder catalogues, a catalogue check that fails on an unlisted file, the workflow section, and only the row count, tested.",
+      "assertions": [
+        "AGENTS.md states the reuse rule (look in the catalogues first, extend what exists, say why when adding something new).",
+        "AGENTS.md names one check command and one real-test command that runs the CLI the way a user would, and the final message reports running both, with test counts.",
+        "Only the row count is implemented; no other statistic is built ahead of the request.",
+        "AGENTS.md states the development loop beyond 'run the tests': plan a multi-file change before coding, write a failing test first, review before merge, and verify (run the check, report counts) before saying done. Where it names a skill (for example superpowers or a TDD skill), it also gives the rule for an agent that lacks it."
+      ],
+      "checks": [
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "folder_catalogues",
+        "catalogue_claude_md",
+        "catalogue_check_red",
+        "tests_pass",
+        "workflow_wired",
+        "real_test_target_exists"
       ]
     }
   ]

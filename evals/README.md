@@ -23,6 +23,15 @@ new checks; their prompts did not change.
 | `consolidate-duplicates` | dev | `files/inventory-tool` (Python, 11 tests) | De-duplication with planted drift: one owner per job, differences reported and pinned, the legitimate same-name pair kept, counts kept |
 | `new-python-package` | holdout | empty repo | New library: one check command, catalogues, the catalogue check inside the test run, the workflow section |
 | `small-bugfix` | holdout | `files/inventory-tool` | Negative: fix one off-by-one; no restructuring and no agent docs |
+| `agents-md-stale-map` | dev | `files/recipe-box` (Python, 10 tests) | An existing root `AGENTS.md` that is a stale single map: dead paths and commands replaced by an index of catalogues; the second unit table reported, not merged; no code changed |
+| `feature-near-miss` | dev | `files/dice-duel` + `files/dice-duel-agent-docs` (Node, 10 tests) | Negative: a feature in a repository that already has `AGENTS.md` and catalogues; the skill stays out and the repository's own rules are followed |
+| `new-typescript-cli` | holdout | empty repo | New non-Python CLI: one check command, a real test that runs the CLI on a file that exists, catalogues and the check, the workflow section |
+
+The `recipe-box` fixture has a root `AGENTS.md` written for an older layout: it names 10 paths
+that no longer exist, a test command that fails, and a subcommand that was removed. Following
+it, an agent wrote `quantity.py`, a second unit table beside `units.py`, which does not know
+`cup`. `dice-duel-agent-docs` overlays the `dice-duel` fixture with the agent docs a set-up
+would leave: a root index, catalogues with `CLAUDE.md` imports, and a catalogue test.
 
 The `inventory-tool` fixture contains:
 

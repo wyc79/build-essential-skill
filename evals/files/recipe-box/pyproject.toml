@@ -1,0 +1,10 @@
+[project]
+name = "recipebox"
+version = "1.4.0"
+requires-python = ">=3.9"
+
+[project.scripts]
+recipebox = "recipebox.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

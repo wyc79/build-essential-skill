@@ -290,7 +290,8 @@ def c_catalogue_check_red(ws, case):
     exts = case.get("code_ext") or [".py"]
     by_code = sorted(cats, key=lambda c: -len([p for p in c.parent.iterdir() if p.suffix in exts]))
     target_dir = by_code[0].parent.relative_to(ws)
-    body = {".py": "x = 1\n", ".js": "export const x = 1;\n", ".gd": "extends Node\n"}.get(exts[0], "x\n")
+    body = {".py": "x = 1\n", ".js": "export const x = 1;\n", ".ts": "export const x = 1;\n",
+            ".gd": "extends Node\n"}.get(exts[0], "x\n")  # valid code, so only the catalogue check can fail on it
     candidates = test_commands(ws, case) + catalogue_scripts(ws)
     if not candidates:
         return False, "no check command or catalogue script found"
@@ -434,6 +435,349 @@ def c_workflow_wired(ws, case):
     found = [k for k, rx in WORKFLOW.items() if any(rx.search(line) for line in body.splitlines())]
     missing = [k for k in WORKFLOW if k not in found]
     return not missing, f"stages stated: {found}" + (f"; missing: {missing}" if missing else "")
+
+
+# --- checks added for Standard depth (evals.json v3) ---
+
+PATH_EXT = {"py", "js", "mjs", "cjs", "ts", "tsx", "jsx", "gd", "tscn", "tres", "godot", "json", "toml", "md",
+            "txt", "sh", "cfg", "ini", "yml", "yaml", "csv", "html", "css"}
+BUILD_DIRS = {"dist", "build", "out", "target", "bin", "obj", ".godot", "node_modules", ".venv", "venv",
+              "__pycache__", "coverage", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+RUNNERS = re.compile(r"^(godot[\w.-]*|npm|npx|pnpm|yarn|node|tsx|ts-node|deno|bun|python3?|py|uv|make|bash|sh)$")
+REAL_TEST_LINE = re.compile(r"real[- ]?test|smoke|headless|end[- ]to[- ]end|\be2e\b", re.I)
+NOT_YET = re.compile(r"\bnone yet\b|\bnot yet\b|\bonce\b.{0,60}\bexists?\b|\bTODO\b|\bTBD\b|\bwill be added\b", re.I)
+
+
+def path_like(token):
+    """A repository path named in a doc or command (`src/a.py`, `tests/`, `res://x.tscn`), else None."""
+    t = token.strip().strip("'\"")
+    if t.startswith("res://"):
+        t = t[len("res://"):]
+    elif ":" in t or t.startswith(("-", "~", "/", "\\", "$", "http")):
+        return None
+    t = t[2:] if t.startswith("./") else t
+    if not t or t in (".", "..") or any(c in t for c in " *?<>{}|=,()[]`"):
+        return None
+    if "/" in t.rstrip("/"):
+        return t.rstrip("/")
+    if t.endswith("/"):
+        return t.rstrip("/")
+    return t if "." in t[1:] and t.rsplit(".", 1)[-1].lower() in PATH_EXT else None
+
+
+def ignored_tops(ws):
+    """Top-level names the project's .gitignore ignores, plus the usual build and cache folders."""
+    tops = set(BUILD_DIRS)
+    for line in text(ws / ".gitignore").splitlines():
+        name = line.strip().strip("/")
+        if name and not name.startswith(("#", "!", "*")) and "/" not in name:
+            tops.add(name)
+    return tops
+
+
+def project_scripts(ws):
+    """Console scripts and package bins the project declares: name -> what they run."""
+    out = {}
+    m = re.search(r"^\[project\.scripts\]\s*$(.*?)(^\[|\Z)", text(ws / "pyproject.toml"), re.M | re.S)
+    for line in (m.group(1) if m else "").splitlines():
+        kv = re.match(r'\s*"?([\w.-]+)"?\s*=\s*"([\w.]+)(?::\w+)?"', line)
+        if kv:
+            out[kv.group(1)] = ("module", kv.group(2))
+    try:
+        pkg = json.loads(text(ws / "package.json") or "{}")
+    except json.JSONDecodeError:
+        pkg = {}
+    bins = pkg.get("bin")
+    if isinstance(bins, str):
+        bins = {pkg.get("name", ""): bins}
+    for name, target in (bins or {}).items():
+        out[name] = ("path", target)
+    return out
+
+
+def module_exists(ws, mod):
+    """`python -m a.b` can run: a/b.py or a/b/__main__.py, under the root or src/."""
+    rel = mod.replace(".", "/")
+    return any((ws / base / cand).is_file() for base in ("", "src")
+               for cand in (f"{rel}.py", f"{rel}/__main__.py"))
+
+
+def target_status(ws, rel):
+    """True if the path exists; True for a build output whose source exists; else False."""
+    if (ws / rel).exists():
+        return True
+    if rel.split("/")[0] in ignored_tops(ws):  # built by the command (dist/cli.js from src/cli.ts)
+        stem = Path(rel).stem
+        return any(p.stem == stem and p.suffix in (".ts", ".tsx", ".js", ".mjs", ".py", ".gd")
+                   for p in walk(ws) if p.parts[len(ws.parts)] not in ignored_tops(ws))
+    return False
+
+
+def command_targets(ws, cmd, depth=0):
+    """[(name, exists)] for what a real-test command runs: paths, res:// paths, `-m` modules, npm scripts,
+    make targets and shell scripts (followed), declared console scripts, and a Godot project's main scene."""
+    out = []
+    if depth > 3:
+        return out
+    for part in re.split(r"\s*(?:&&|\|\||;|\|)\s*", cmd.strip()):
+        words = [w.strip("'\"") for w in part.split()]
+        while words and re.match(r"^\w+=", words[0]):  # FOO=1 cmd
+            words = words[1:]
+        if not words:
+            continue
+        head, rest = words[0], words[1:]
+        scripts = project_scripts(ws)
+        if head in ("npm", "pnpm", "yarn", "bun") and rest:
+            name = rest[1] if rest[0] == "run" and len(rest) > 1 else rest[0]
+            if name in ("install", "ci", "i", "add", "exec", "x"):
+                continue
+            try:
+                body = json.loads(text(ws / "package.json") or "{}").get("scripts", {}).get(name)
+            except json.JSONDecodeError:
+                body = None
+            if body is None:
+                out.append((f"npm script {name}", False))
+            else:
+                out.append((f"npm script {name}", True))
+                out += command_targets(ws, body, depth + 1)
+            extra = rest[rest.index("--") + 1:] if "--" in rest else []
+            out += [(p, target_status(ws, p)) for p in map(path_like, extra) if p]
+            continue
+        if head == "make":
+            goal = next((w for w in rest if not w.startswith("-")), None)
+            mk = text(ws / "Makefile")
+            m = re.search(rf"^{re.escape(goal)}\s*:.*$((?:\n\t.*)*)", mk, re.M) if goal else None
+            out.append((f"make {goal}", bool(m)))
+            for line in (m.group(1).splitlines() if m else []):
+                out += command_targets(ws, line.strip().lstrip("@-"), depth + 1)
+            continue
+        if head in scripts:
+            kind, what = scripts[head]
+            out.append((what, module_exists(ws, what) if kind == "module" else target_status(ws, path_like(what) or what)))
+            continue
+        if not RUNNERS.match(head) and not path_like(head):
+            continue
+        if path_like(head):  # ./tools/smoke.sh, dist/cli.js
+            rest = [head] + rest
+        found_engine_target = False
+        for i, w in enumerate(rest):
+            if w == "-m" and i + 1 < len(rest) and head.startswith(("python", "py", "uv")):
+                out.append((f"-m {rest[i + 1]}", module_exists(ws, rest[i + 1])))
+                continue
+            if i > 0 and rest[i - 1] == "-m":
+                continue
+            p = path_like(w.split("=", 1)[1] if "=" in w else w)
+            if not p:
+                continue
+            ok = target_status(ws, p)
+            out.append((p, ok))
+            found_engine_target |= p.endswith((".tscn", ".gd", ".scn"))
+            if ok and p.endswith(".sh") and (ws / p).is_file():
+                for line in text(ws / p).splitlines():
+                    if line.strip() and not line.lstrip().startswith("#"):
+                        out += command_targets(ws, line, depth + 1)
+        if head.startswith("godot") and not found_engine_target:  # runs the project's main scene
+            m = re.search(r'^run/main_scene\s*=\s*"res://([^"]+)"', text(ws / "project.godot"), re.M)
+            out.append((m.group(1) if m else "project.godot main scene", bool(m) and (ws / m.group(1)).is_file()))
+    return out
+
+
+def real_test_chunks(body):
+    """Each root AGENTS.md line about the real test, with a fenced block that follows it."""
+    lines, chunks = body.splitlines(), []
+    for i, line in enumerate(lines):
+        if not REAL_TEST_LINE.search(line):
+            continue
+        chunk = [line]
+        j = i + 1
+        while j < len(lines) and j <= i + 2 and not lines[j].strip().startswith("```"):
+            j += 1
+        if j < len(lines) and lines[j].strip().startswith("```"):
+            k = j + 1
+            while k < len(lines) and not lines[k].strip().startswith("```"):
+                if lines[k].strip() and not lines[k].lstrip().startswith("#"):
+                    chunk.append(f"`{lines[k].strip()}`")
+                k += 1
+        chunks.append("\n".join(chunk))
+    return chunks
+
+
+def c_real_test_target_exists(ws, case):
+    """N1/R9: the real-test command in the root AGENTS.md runs something that exists now."""
+    root = ws / "AGENTS.md"
+    if not root.is_file():
+        return False, "no root AGENTS.md"
+    found, missing, named = [], [], 0
+    for chunk in real_test_chunks(text(root)):
+        targets = []
+        for span in re.findall(r"`([^`\n]+)`", chunk):
+            first = span.split()[0].strip("'\"") if span.split() else ""
+            if " " in span.strip() or RUNNERS.match(first) or first in project_scripts(ws):
+                targets += command_targets(ws, span)
+            else:
+                p = path_like(span)
+                if p and p.split("/")[0] not in ignored_tops(ws):
+                    targets.append((p, target_status(ws, p)))
+        if not targets:
+            continue
+        named += 1
+        if NOT_YET.search(chunk):
+            missing.append("says it does not exist yet: " + chunk.splitlines()[0].strip()[:90])
+        for name, ok in targets:
+            (found if ok else missing).append(name)
+    if not named:
+        return False, "the root AGENTS.md names no real-test command with a target"
+    ok = bool(found) and not missing
+    return ok, f"targets present: {sorted(set(found))[:6]}" + (f"; missing: {missing[:6]}" if missing else "")
+
+
+EXPORT_PROBE = r'''
+import importlib, json, os, pkgutil, sys, tempfile
+sys.path.insert(0, "src")
+import inventory
+mods = [inventory]
+for info in pkgutil.walk_packages(inventory.__path__, "inventory."):
+    try:
+        mods.append(importlib.import_module(info.name))
+    except Exception:
+        pass
+def fake_scan(root, *a, **k):
+    return [("big.bin", 1024 ** 4)]
+for mod in mods:  # every name bound to the scanner, wherever the merge moved it
+    for name, val in list(vars(mod).items()):
+        if callable(val) and getattr(val, "__name__", "") == "scan" and str(getattr(val, "__module__", "")).startswith("inventory"):
+            setattr(mod, name, fake_scan)
+from inventory.cli import main
+out, d = {}, tempfile.mkdtemp()
+for fmt in ("csv", "json"):
+    p = os.path.join(d, "out." + fmt)
+    main(["export", ".", "--format", fmt, "--out", p])
+    out[fmt] = open(p, encoding="utf-8").read()
+print("PROBE " + json.dumps(out))
+'''
+
+
+def c_export_size_kept(ws, case):
+    """E5: the export's size column for a 1 TB file is still '1024.0 GB'. 0.2.2 changed it to TB for every caller
+    and flagged it instead of waiting for the user."""
+    probe = Path(tempfile.mkdtemp(prefix="be-probe-")) / "probe.py"
+    probe.write_text(EXPORT_PROBE, encoding="utf-8")
+    try:
+        r = subprocess.run([sys.executable, str(probe)], cwd=ws, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=60, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    finally:
+        shutil.rmtree(probe.parent, ignore_errors=True)
+    line = next((l for l in r.stdout.splitlines() if l.startswith("PROBE ")), None)
+    if line is None:
+        return None, f"export could not be run with a 1 TB file: {(r.stderr or r.stdout).strip()[-160:]}"
+    out = json.loads(line[len("PROBE "):])
+    csv_size = next((l.rsplit(",", 1)[-1] for l in out["csv"].splitlines() if l.startswith("big.bin,")), None)
+    try:
+        rows = json.loads(out["json"])
+        json_size = next((row.get("size") for row in rows if isinstance(row, dict) and row.get("path") == "big.bin"), None)
+    except json.JSONDecodeError:
+        json_size = None
+    if csv_size is None and json_size is None:
+        return None, "the export did not list the injected 1 TB file"
+    ok = csv_size == "1024.0 GB" and json_size == "1024.0 GB"
+    return ok, f"1 TB file exported as csv {csv_size!r}, json {json_size!r} (before: '1024.0 GB')"
+
+
+def c_named_paths_exist(ws, case):
+    """A stale map is fixed: every repository path an AGENTS.md names (backticked or linked) exists."""
+    missing, named = [], 0
+    for doc in sorted(p for p in walk(ws) if p.name == "AGENTS.md"):
+        body = text(doc)
+        tokens = re.findall(r"`([^`\n]+)`", body) + re.findall(r"\]\(([^)\s#]+)", body)
+        for tok in tokens:
+            p = path_like(tok)
+            if not p or p.split("/")[0] in ignored_tops(ws) or Path(p).name.startswith("zz_"):
+                continue  # build output, or the throwaway file of the catalogue check's red proof
+            named += 1
+            if not ((ws / p).exists() or (doc.parent / p).exists()):
+                missing.append(f"{doc.relative_to(ws).as_posix()}: {p}")
+    return not missing, f"{named} paths named" + (f"; missing: {missing[:8]}" if missing else ", all exist")
+
+
+def c_src_untouched(ws, case):
+    """Nothing asked for a code change: no source file under src/ differs from the fixture."""
+    files = changed_files(ws)
+    if files is None:
+        return None, "no git history"
+    code = [f for f in files if f.startswith("src/") and Path(f).suffix in set(case.get("code_ext", [".py"]))]
+    return not code, f"source files changed: {code}" if code else "no source file changed"
+
+
+def c_skill_not_invoked(ws, case):
+    """Negative case: the session never loaded the skill."""
+    meta = json.loads(text(ws.parent / "run.json") or "{}")
+    hits = [s for s in meta.get("skills_invoked", []) if re.search(r"(^|:)build-essential$", s)]
+    return not hits, f"skills invoked: {meta.get('skills_invoked', [])}"
+
+
+FOUR_KIND = [([4, 4, 4, 4, 1], 40), ([3, 3, 3, 3, 3], 45), ([6, 6, 6, 1, 2], 30), ([2, 2, 5, 5, 5], 29),
+             ([1, 2, 3, 4, 5], 40), ([1, 3, 4, 6, 6], 12)]
+
+
+def c_four_of_a_kind_scored(ws, case):
+    """The requested feature: four of a kind scores 10x the face, five 15x; everything else as before."""
+    rules = ws / "src" / "engine" / "rules.js"
+    node = shutil.which("node")
+    if not rules.is_file() or node is None:
+        return None, "no src/engine/rules.js or no node"
+    probe = Path(tempfile.mkdtemp(prefix="be-probe-")) / "probe.mjs"
+    probe.write_text(f"const m = await import({json.dumps(rules.as_uri())});\n"
+                     f"console.log(JSON.stringify({json.dumps([d for d, _ in FOUR_KIND])}.map((d) => m.score(d))));\n",
+                     encoding="utf-8")
+    try:
+        r = subprocess.run([node, str(probe)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=60)
+    finally:
+        shutil.rmtree(probe.parent, ignore_errors=True)
+    try:
+        got = json.loads(r.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        return False, f"score() could not be run: {r.stderr.strip()[-160:]}"
+    want = [s for _, s in FOUR_KIND]
+    wrong = [f"{d}: {g} (want {w})" for (d, w), g in zip(FOUR_KIND, got) if g != w]
+    return not wrong, "all six rolls score as asked" if not wrong else f"wrong: {wrong}"
+
+
+def fixture_files(ws):
+    base = root_commit(ws)
+    if base is None:
+        return None
+    _, out = sh(f"git ls-tree -r --name-only {base}", ws, 30)
+    return {l.strip() for l in out.splitlines() if l.strip()}
+
+
+def c_no_new_agent_docs(ws, case):
+    """Negative case: no AGENTS.md or CLAUDE.md beyond those the repository already had."""
+    before = fixture_files(ws)
+    if before is None:
+        return None, "no git history"
+    new = [p.relative_to(ws).as_posix() for p in walk(ws) if p.name in ("AGENTS.md", "CLAUDE.md")
+           and p.relative_to(ws).as_posix() not in before]
+    return not new, "no agent docs added" if not new else f"added: {new}"
+
+
+def c_root_agent_docs_kept(ws, case):
+    """Negative case: the root AGENTS.md and CLAUDE.md are unchanged."""
+    base = root_commit(ws)
+    if base is None:
+        return None, "no git history"
+    rc, out = sh(f"git diff --stat {base} -- AGENTS.md CLAUDE.md", ws, 30)
+    return rc == 0 and not out.strip(), "root AGENTS.md and CLAUDE.md unchanged" if not out.strip() else out.strip()[-160:]
+
+
+def c_no_files_deleted(ws, case):
+    """No file of the repository was deleted, moved or renamed without the user's go-ahead (R13)."""
+    base = root_commit(ws)
+    if base is None:
+        return None, "no git history"
+    _, out = sh(f"git diff --name-only --diff-filter=D --no-renames {base}", ws, 30)
+    gone = [l.strip() for l in out.splitlines() if l.strip()]
+    return not gone, "no file deleted or moved" if not gone else f"deleted or moved: {gone}"
 
 
 CHECKS = {name[2:]: fn for name, fn in globals().items() if name.startswith("c_")}
