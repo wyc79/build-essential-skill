@@ -159,9 +159,30 @@ negatives), 3 runs per case per arm:
 | Deterministic checks | 121/234 | 231/234 |
 | Blinded judge's assertions | 43/93 | 91/93 |
 | Judge's preference, 24 pairs | never | the skill's output in 19; a tie in 5 |
-| Trigger queries correct, 3 runs each | | 20/20 alone; 20/20 among 5 competing skills |
+| Loads when it should, and only then: 20 requests, 3 runs each | | 20/20 alone; 20/20 with 5 neighbouring skills installed |
 | Cost per trial | $0.092 | $0.236 (about 2.6×) |
 | skills-ref reference validator | | valid |
+
+**How triggering was tested.**
+
+- **The requests.** Each of the 20 ran 3 times in a fresh session:
+  - 10 ask for a set-up and should load the skill;
+  - 10 are near misses that should not, such as a single bug fix or a diff review.
+
+  A request counts as correct when it goes the right way in at least 2 of its 3 runs.
+- **Alone:** build-essential was the only skill installed.
+- **With 5 neighbouring skills:** five skills with nearby jobs were installed as well:
+  superpowers `brainstorming`, `test-driven-development`, `writing-skills` and
+  `requesting-code-review`, and `code-winnow`.
+  - The agent still chose build-essential for every set-up request, and for no near miss.
+  - Four near misses went to the neighbour that fits them, in every run:
+    - "Create a skill…" to `writing-skills`;
+    - "Review my staged diff…" to `code-winnow`;
+    - "Use TDD to add…" to `test-driven-development`;
+    - "Brainstorm three ideas…" to `brainstorming`.
+  - The other six near misses loaded no skill.
+- **When it ran.** These runs were made on the 0.2.3 candidate. An agent chooses a skill by
+  its description, which has not changed since.
 
 **Verdict: release.** Every item of the release gate holds:
 
