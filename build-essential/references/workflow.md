@@ -49,7 +49,8 @@ Plugin skills are written `plugin:skill`. A skill in a skills folder goes by its
 
 ## 3. Write it into AGENTS.md
 
-Write a line only for the stages this project will use. Fill in the real check command and
+Plan, Build (test first), Review and Verify always get a line, in any repository, however
+small. Add the other stages this project will use. Fill in the real check command and
 tracker. Example, for a user who has superpowers and the Karpathy guidelines:
 
 ```markdown

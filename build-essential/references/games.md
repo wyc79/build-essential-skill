@@ -81,7 +81,10 @@
 
 - **Format and lint:** gdtoolkit (`gdformat --check .`, `gdlint .`). Install it into a project
   venv.
-- **Tests:** GUT or gdUnit4, run headless. GUT:
+- **Tests:** GUT or gdUnit4, run headless. In a new repository, install one into `addons/`:
+  it is project-local, like a devDependency, so it needs no go-ahead. Do not write a test
+  runner of your own. If it cannot be fetched, name the chosen framework and its install
+  command in the test catalogue and in the report. GUT:
   `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit`. gdUnit4:
   `addons/gdUnit4/runtest.sh -a res://test`, with `GODOT_BIN` set.
 - **Smoke test:** `godot --headless --path . res://test/smoke.tscn`. The scene quits with an exit

@@ -4,7 +4,7 @@ description: Sets up a new or existing repository so coding agents reuse what ex
 license: MIT
 compatibility: Any Agent Skills runtime and any language. Scripts need Python 3.9+; git is used when present.
 metadata:
-  version: "0.2.3"
+  version: "0.2.4"
 ---
 
 # build-essential
@@ -67,7 +67,7 @@ what must happen; read the linked reference when you reach the step.
 
 1. Find the skills the user has installed.
 2. Write the `## Workflow` section: one line per stage, naming the skill, with the fallback
-   rule after it.
+   rule after it. Plan, test first, review and verify always get a line.
 3. Write the team plugin settings.
 4. Add a code graph only if the repository will be large.
 
@@ -84,14 +84,17 @@ what must happen; read the linked reference when you reach the step.
 **E2. Map** ([agents-md.md](references/agents-md.md))
 
 1. Write a catalogue for every code folder, from the source, not from guesses.
-2. Turn the root `AGENTS.md` into the index, and add the `CLAUDE.md` imports.
+2. Turn the root `AGENTS.md` into the index, and add the `CLAUDE.md` imports. Drop every path
+   and command of the old file that is gone or fails. A warning such as "there is no
+   `scripts/`" still names it.
 3. Wire the check, and see it go red as in N4.
 
 Even a request for "only the AGENTS.md" gets catalogues and the check. A root map without them
 goes stale.
 
-**E3. Wire the workflow**, as in N5 ([workflow.md](references/workflow.md)). Propose the team
-plugin settings in the report rather than writing them.
+**E3. Wire the workflow**, as in N5 ([workflow.md](references/workflow.md)). Write the
+`## Workflow` section now, also when the request names only `AGENTS.md`. Only the team plugin
+settings are proposed in the report instead of written.
 
 **E4. Find duplicates** ([consolidate.md](references/consolidate.md))
 
