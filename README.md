@@ -149,34 +149,33 @@ Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in th
 3. a no-skill baseline;
 4. the same cases with the skill.
 
-Results at Standard depth for the 0.2.3 candidate, 2026-12-02: `claude-sonnet-5-5` on
-Claude Code 2.1.335 (native Windows), 8 cases (3 holdouts, 2 negatives), 3 runs per case
-per arm:
+Results at Standard depth, round 2, for the 0.2.4 candidate (2026-12-03):
+`claude-sonnet-5-5` on Claude Code 2.1.335 (native Windows), 8 cases (3 holdouts, 2
+negatives), 3 runs per case per arm:
 
 | | Without the skill | With it |
 |---|---|---|
-| Deterministic checks | 120/234 | 225/234 |
-| Blinded judge's assertions | 45/93 | 89/93 |
-| Judge's preference, 24 pairs | never | the skill's output in 20; a tie in 4 |
+| Deterministic checks | 121/234 | 227/234 |
+| Blinded judge's assertions | 48/93 | 93/93 |
+| Judge's preference, 24 pairs | never | the skill's output in 21; a tie in 3 |
 | Trigger queries correct, 3 runs each | | 20/20 alone; 20/20 among 5 competing skills |
-| Cost per trial | $0.092 | $0.222 (about 2.4×) |
+| Cost per trial | $0.092 | $0.232 (about 2.5×) |
 | skills-ref reference validator | | valid |
 
 **Verdict: revise.** The release gate requires every run with the skill to pass every
-dev-case check the baseline fails. On an existing repository, 4 of 6 runs left plan and review
-out of the workflow section, and two other checks failed once each. There is no earlier
-release to compare with. Details, per-case numbers and what still fails are in
+dev-case check the baseline fails. Two checks still miss. All 3 runs on a repository with a
+stale `AGENTS.md` still name a path that does not exist, mostly to warn that it is gone. One
+de-duplication run kept a copy of a unit table. There is no earlier release to compare with.
+Details, both rounds, and what still fails are in
 [evals/results/summary.md](evals/results/summary.md).
 
 ## Known limitations
 
 - **Evaluated on one model, one agent and one platform:** `claude-sonnet-5-5` through Claude
   Code on Windows. Codex was not run.
-- **In an existing repository the workflow section may be incomplete.** In 4 of 6 runs it
-  left out the plan and review stages. Check that the root `AGENTS.md` states all four:
-  plan, test first, review, verify.
-- **A Godot set-up may write its own test runner** instead of naming GUT or gdUnit4 (1 of 3
-  runs).
+- **A rewritten `AGENTS.md` may still name dead paths**, as warnings ("there is no
+  `helpers.py`"), or name a plans folder (`docs/plans/`) that does not exist yet. This
+  happened in all 3 runs on a stale repository. Check the paths the root file names.
 - **A question may be answered without the skill.** "How should I organise CLAUDE.md and
   AGENTS.md across the folders" loaded it in 2 of 3 runs. In the third, the agent answered
   from general knowledge. Requests that ask only for de-duplication loaded it in every run
