@@ -149,33 +149,41 @@ Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in th
 3. a no-skill baseline;
 4. the same cases with the skill.
 
-Results for 0.2.2 at Quick depth plus two extra rounds, on sonnet, one run per case:
+Results at Standard depth for the 0.2.3 candidate, 2026-12-02: `claude-sonnet-5-5` on
+Claude Code 2.1.335 (native Windows), 8 cases (3 holdouts, 2 negatives), 3 runs per case
+per arm:
 
 | | Without the skill | With it |
 |---|---|---|
-| Deterministic checks, 5 cases | 23/46 | 45/46 |
-| Blinded judge's assertions | 5/20 | 19/20 |
-| Judge's preference | | the skill's output in 4 of 5 cases; a tie on the negative case |
-| Trigger queries correct | | 20/20 (one run each) |
-| Cost per set-up | | about 3.5× |
+| Deterministic checks | 120/234 | 225/234 |
+| Blinded judge's assertions | 45/93 | 89/93 |
+| Judge's preference, 24 pairs | never | the skill's output in 20; a tie in 4 |
+| Trigger queries correct, 3 runs each | | 20/20 alone; 20/20 among 5 competing skills |
+| Cost per trial | $0.092 | $0.222 (about 2.4×) |
 | skills-ref reference validator | | valid |
 
-Details, per-case numbers and what still fails are in
+**Verdict: revise.** The release gate requires every run with the skill to pass every
+dev-case check the baseline fails. On an existing repository, 4 of 6 runs left plan and review
+out of the workflow section, and two other checks failed once each. There is no earlier
+release to compare with. Details, per-case numbers and what still fails are in
 [evals/results/summary.md](evals/results/summary.md).
 
 ## Known limitations
 
-- **Quick-depth evaluation:** one run per case per arm, one model, five cases. The verdict is
-  provisional.
-- **Clean-up-only requests do not always trigger.** "Dedupe this codebase" with no mention of
-  agents loaded the skill in 4 of 5 and 3 of 5 runs. In the other runs the agent
-  de-duplicated on its own. For such requests, invoke the skill by name (`/build-essential`).
-- **Two rules slipped in single runs.**
-  - One Godot set-up named a headless real test but created no scene for it.
-  - One de-duplication changed a size format for every caller and flagged it, instead of
-    waiting for a decision.
-
-  Check that the real-test command runs, and read "Behaviour differences" in the report.
+- **Evaluated on one model, one agent and one platform:** `claude-sonnet-5-5` through Claude
+  Code on Windows. Codex was not run.
+- **In an existing repository the workflow section may be incomplete.** In 4 of 6 runs it
+  left out the plan and review stages. Check that the root `AGENTS.md` states all four:
+  plan, test first, review, verify.
+- **A Godot set-up may write its own test runner** instead of naming GUT or gdUnit4 (1 of 3
+  runs).
+- **A question may be answered without the skill.** "How should I organise CLAUDE.md and
+  AGENTS.md across the folders" loaded it in 2 of 3 runs. In the third, the agent answered
+  from general knowledge. Requests that ask only for de-duplication loaded it in every run
+  here, but in 3 of 10 runs on 0.2.2 with an earlier model they did not. If it does not
+  load, invoke it by name (`/build-essential`).
+- **The real-test command is checked to exist, not run, by the evaluation.** Run it once
+  after the set-up, and read "Behaviour differences" in the report.
 - **Workflow lines are pointers.** A teammate without the named skills follows the one-line rule
   beside each name. Committed plugin settings enable the plugins but do not install them.
 - **The catalogue check needs Python.** Repositories that must not depend on Python can port it

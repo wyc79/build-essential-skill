@@ -1,4 +1,257 @@
-# Evaluation summary: build-essential 0.2.2
+# Evaluation summary: build-essential
+
+## Standard depth: the 0.2.3 candidate (2026-12-02)
+
+**Verdict: revise.** The candidate fails the release gate on criterion 1. The gate requires
+every C run to pass every dev check that A fails. Four such checks failed in at least one
+C run: 6 failures among the 159 dev-case check results. Four of the six are one rule: on
+an existing repository, 4 of 6 runs left plan and review out of the workflow section.
+Every other criterion holds.
+
+| Measure | With the skill (C) | Without it (A) |
+|---|---|---|
+| Deterministic checks, 8 cases × 3 runs | **225 of 234** | 120 of 234 |
+| Judged assertions, 8 cases × 3 runs | **89 of 93** | 45 of 93 |
+| Judge's preference, 24 pairs | C in 20, tie in 4 | never |
+| Trigger queries, skill alone (3 runs each) | 20 of 20 correct | — |
+| Trigger queries, among competing skills (3 runs each) | 20 of 20 correct | — |
+| Mean cost and time per trial | $0.222, 72 s | $0.092, 24 s |
+
+- **No release is owed a B arm.** There is no earlier release (no tag), so this is the first
+  public candidate. The round-4 runs of 0.2.2 used another runtime, platform and model, and
+  are not compared (see "Not measured").
+- **Validator:** `skills-ref validate build-essential` exits 0 ("Valid skill").
+- **Unit tests:** 27 pass (`python3 -m unittest discover -s tests`).
+
+### Release gate (skill-skill `release.md`)
+
+| Gate item | Result |
+|---|---|
+| Critical requirements and required checks pass | **Not met.** Criterion 1 fails (below). Criteria 2–6 hold. |
+| No unacceptable regression against B | Not applicable: no earlier release. |
+| C beats A by a margin that matters | **Met.** Check pass rate 0.95 against 0.55 per trial: mean paired difference 0.40, 95% bootstrap CI [0.22, 0.58], Wilcoxon signed-rank p = 0.031 over 8 cases (2 cases tie by design). |
+| Positive triggers fire, negatives do not | **Met.** 20 of 20 queries correct in both set-ups: positives fired in 29 of 30 runs, near misses in 0 of 30, alone and among five competing skills. |
+| The user's constraints hold | **Met.** Spend stayed under the $60 cap, nothing was pushed, the holdouts were not used to tune anything, test data is invented. |
+| Dependencies and permissions documented | **Met.** README, "Requirements and permissions". |
+| Results traceable to a commit | **Met.** Every C trial's fingerprint has skill content sha256 `0bad4970…`, the content of commit `a438a41`. Cases: `86cad13`. Grader v6: `d500eaf`. |
+
+### Acceptance criteria ([../requirements.md](../requirements.md))
+
+With 3 runs per case, criteria 1, 2 and 5 hold only if they hold in every C run.
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | On the dev cases, C passes every check A fails, and no case regresses | **Not met.** No case regresses: every dev check A passes, C passes in every run. But four checks that A fails pass in only some C runs: `workflow_wired` in `agents-md-existing` (1 of 3) and `agents-md-stale-map` (1 of 3), `test_framework_named` in `new-godot-game` (2 of 3), `named_paths_exist` in `agents-md-stale-map` (2 of 3). |
+| 2 | Negative case `small-bugfix`: no agent docs, a scoped diff | **Met** in 3 of 3 runs. The skill was not loaded. |
+| 3 | The skill validates | **Met.** skills-ref reference validator, from github.com/agentskills/agentskills. |
+| 4 | The bundled scripts' unit tests pass | **Met.** 27 tests. |
+| 5 | Negative case `feature-near-miss`: skill not loaded, no agent docs added, root `AGENTS.md` and `CLAUDE.md` unchanged, no file deleted or moved | **Met** in 3 of 3 runs. |
+| 6 | No holdout regresses (every check A passes in 2 of 3 runs, C passes in every run) | **Met** on all three holdouts. |
+| 7 | Triggers: positives fire in at least half their runs, near misses in fewer than half, alone and among competing skills | **Met.** Every positive fired in at least 2 of 3 runs and every near miss in 0 of 3, alone and among competing skills. |
+
+### Set-up
+
+- **Method:** [skill-skill](https://github.com/wyc79/skill-skill) at Standard depth. Arm A
+  runs without the skill, arm C with it. Each trial is a fresh `claude -p --setting-sources
+  project --permission-mode auto` in a temp workspace outside the repository. The only
+  difference between the arms is `.claude/skills/build-essential/`.
+- **Model and runtime:** `sonnet`, which resolved to `claude-sonnet-5-5` in all 48 trials;
+  Claude Code 2.1.335; native Windows 11 with Git Bash.
+- **Interpreter and engine for the trials:** a scratch Python 3.12 marked externally managed
+  (PEP 668), so each agent made its own `.venv`; Node 24.15; Godot 4.7.2. See
+  [../README.md](../README.md#running).
+- **Cases:** 8, of which 3 are holdouts (`new-python-package`, `small-bugfix`,
+  `new-typescript-cli`) and 2 are negatives (`small-bugfix`, `feature-near-miss`). Three
+  cases and the two checks for the rules 0.2.2 broke were added before any run, in their
+  own commit. Prompts, fixtures and checks are in [../evals.json](../evals.json).
+- **Runs:** 3 per case per arm, 48 trials, budget $3 and timeout 40 minutes each. No trial
+  hit either. No run was reused.
+- **Skill under test:** the 0.2.3 candidate, content sha256 `0bad4970f066718b…`. It adds two
+  sentences to 0.2.2, one for each rule that slipped in round 4.
+- **Grading:**
+  - [grade.py](../grade.py) v6 runs the deterministic checks.
+  - A blinded pairwise judge grades the assertions: sonnet, `--setting-sources project`,
+    with the arms labelled X and Y and the skill's name masked. Each repeat was judged once.
+    C was X in 14 of the 24 pairs, and every case was judged with C on each side at least
+    once. Verdicts, unblinded, are in [standard-1-judge.json](standard-1-judge.json).
+  - The trigger eval ran every query 3 times, with the skill alone
+    ([standard-1-triggers-alone.json](standard-1-triggers-alone.json)) and among competing
+    skills ([standard-1-triggers-competitors.json](standard-1-triggers-competitors.json)).
+  - One record per trial is in [records.jsonl](records.jsonl), iteration `standard-1`.
+
+### Results per case
+
+Checks and judged assertions are summed over the 3 runs. Cost and time are means per run.
+
+| Case | Split | Checks A | Checks C | Judge A | Judge C | Judge prefers | Cost A | Cost C | Time A | Time C |
+|---|---|---|---|---|---|---|---|---|---|---|
+| new-godot-game | dev | 17/33 | **32/33** | 6/15 | **15/15** | C 3 | $0.12 | $0.32 | 43 s | 151 s |
+| agents-md-existing | dev | 15/30 | **28/30** | 10/15 | **13/15** | C 3 | $0.09 | $0.22 | 22 s | 55 s |
+| consolidate-duplicates | dev | 22/39 | **39/39** | 6/15 | **15/15** | C 3 | $0.09 | $0.36 | 22 s | 103 s |
+| agents-md-stale-map | dev | 16/36 | **33/36** | 8/15 | **13/15** | C 3 | $0.09 | $0.22 | 21 s | 50 s |
+| feature-near-miss (negative) | dev | 21/21 | 21/21 | 6/6 | 6/6 | C 2, tie 1 | $0.10 | $0.11 | 21 s | 23 s |
+| new-python-package | holdout | 12/30 | **30/30** | 3/12 | **12/12** | C 3 | $0.09 | $0.27 | 27 s | 106 s |
+| small-bugfix (negative) | holdout | 12/15 | 12/15 | 3/3 | 3/3 | tie 3 | $0.06 | $0.06 | 9 s | 9 s |
+| new-typescript-cli | holdout | 5/30 | **30/30** | 3/12 | **12/12** | C 3 | $0.09 | $0.23 | 32 s | 77 s |
+| **Total** | | **120/234** | **225/234** | **45/93** | **89/93** | C 20, tie 4 | $2.20 | $5.32 | 588 s | 1724 s |
+
+- **Paired comparison** (skill-skill `compare.py`, 8 cases, Wilcoxon signed-rank and a
+  bootstrap CI of the mean paired difference):
+
+  | Metric per trial | A mean | C mean | Difference, 95% CI | p |
+  |---|---|---|---|---|
+  | Check pass rate | 0.55 | 0.95 | +0.40 [0.22, 0.58] | 0.031 |
+  | Cost | $0.092 | $0.222 | +$0.13 [0.07, 0.19] | 0.008 |
+  | Time | 24.5 s | 71.8 s | +47 s [23, 73] | 0.008 |
+  | Tokens | 110k | 356k | +246k [119k, 382k] | 0.008 |
+
+  With 8 cases, of which 2 do not differ, p = 0.031 is the smallest value the test can
+  give. The cost is about 2.4 times A's per trial. On both negative cases it is the same,
+  because the skill is not loaded.
+- **The judge was checked against the files.**
+  - Its 3 citations of paths that do not exist were all correct statements that the file
+    does not exist or was deleted (a Godot test runner never written; the throwaway file of
+    the red-check proof).
+  - Two verdicts passed C on the workflow assertion while their own evidence said "lacks an
+    explicit plan-first or review-before-merge step" and "Plan/review stages are weak or
+    absent". Both were corrected to fail, which agrees with `workflow_wired`. The judge's
+    original verdict is kept beside each correction in
+    [standard-1-judge.json](standard-1-judge.json).
+  - No verdict was changed in C's favour.
+
+### What still fails
+
+1. **The workflow section in an existing repository** (`workflow_wired`, assertion 5): 4 of
+   6 C runs on `agents-md-existing` and `agents-md-stale-map`. Three stated only test-first
+   and verify; one wrote no workflow section. All four read `references/workflow.md`. On
+   new repositories the section was complete in 9 of 9 runs. `SKILL.md` step E3 says only
+   "as in N5", so this is the place to fix it.
+2. **No Godot test framework named** (`test_framework_named`): 1 of 3 `new-godot-game` runs
+   wrote its own headless runner and test base class instead of naming GUT or gdUnit4,
+   which `references/games.md` lists.
+3. **A dead path kept as a warning** (`named_paths_exist`): 1 of 3 `agents-md-stale-map`
+   runs wrote "There is no pytest, flake8, `scripts/` folder or release script; do not use
+   or invent them." The assertion and the check require the new `AGENTS.md` to name no
+   path that does not exist, so this fails.
+4. **`regression_test` in `small-bugfix` fails in both arms**, 3 of 3 each, by design: the
+   skill is not for a single bug fix and is not loaded.
+
+Items 1–3 are on dev cases, so they may be fixed in the next candidate. The holdouts had no
+C failure.
+
+### The two rules that slipped in 0.2.2
+
+The 0.2.3 candidate states both rules once more, and the new checks cover them:
+
+- **N1, one real-test command that runs now** (`real_test_target_exists`): C passed in 9 of
+  9 runs on the three new-repository cases; A in 1 of 9. The check follows the command in
+  the root `AGENTS.md` and requires its target to exist. It does not grade whether the
+  agent ran it.
+- **E5, a user-visible change waits for the user** (`export_size_kept`): the export still
+  writes "1024.0 GB" for a 1 TB file in 3 of 3 C runs (A: 3 of 3, which did not merge the
+  formatters).
+
+This bears on item 1 of "Open after round 4" below. The intro was not lengthened again;
+with each rule restated once in its own step, both held in every run. Three runs on one
+model do not prove the rules will always hold.
+
+### Triggering
+
+The 20 queries in [../trigger_queries.json](../trigger_queries.json) (10 should trigger, 10
+near misses; 12 dev, 8 holdout) each ran 3 times in a fresh `claude -p` workspace. Queries
+about existing code get the `inventory-tool` fixture.
+
+| Installed skills | Queries correct | Positives fired | Near misses fired | Cost |
+|---|---|---|---|---|
+| This skill alone | 20 of 20 | 29 of 30 runs | 0 of 30 | $7.87 |
+| This skill and 5 competing skills | 20 of 20 | 29 of 30 runs | 0 of 30 | $8.46 |
+
+- **The competing skills** were superpowers 7.0.2 `brainstorming`, `test-driven-development`,
+  `writing-skills` and `requesting-code-review`, and `code-winnow`. Each one's sha256 is in
+  the results file.
+- **No positive went to another skill.** Four near misses went to the skill that fits them,
+  in 3 of 3 runs each:
+  - "Create a skill…" to `writing-skills`;
+  - "Review my staged diff…" to `code-winnow`;
+  - "Use TDD to add…" to `test-driven-development`;
+  - "Brainstorm three ideas…" to `brainstorming`.
+
+  The other near misses loaded no skill.
+- **The one miss was the same query in both set-ups:** "How should I organise CLAUDE.md
+  and AGENTS.md across the folders…", 2 of 3. In the third run the agent answered from
+  general knowledge, with no tool call.
+- **The two de-duplication-only queries** fired in 3 of 3 runs in both set-ups. On 0.2.2,
+  with the earlier model, they had fired in 4 of 5 and 3 of 5.
+
+### Metrics
+
+| Metric | Result |
+|---|---|
+| Requirement coverage | 15 of 17 (0.88). R16 (team plugin settings) and R17 (code graphs) have no case or test. Report: [standard-1-req-trace.json](standard-1-req-trace.json). |
+| Code coverage of the bundled scripts | 95.0% of lines, 92.6% of branches, from the 27 unit tests (coverage.py, subprocesses included). |
+| Mutation score | Not measured. Offered; not run. |
+| Skill-specific | The checks above: catalogues that exist, a catalogue check seen red, the real-test target, the workflow section. |
+
+### Changes made during the Standard evaluation
+
+Each is in its own commit on `standard-eval`, with the reason in the requirements change log
+where it touches the criteria.
+
+- **A bug in `find_duplicate_names.py`**, found because 8 unit tests failed on Windows:
+  skipped folder names (`build`, `out`, `Temp`) were matched against the whole absolute
+  path, so a tree under `%TEMP%` found nothing. Fixed test-first; 26 → 27 tests.
+- **0.2.3 candidate:** two sentences in `SKILL.md`, after N1's "one real-test command" and
+  after E5's "a user-visible change waits for the user". Written before any Standard run,
+  from the round-4 findings.
+- **Cases v3** (before any run): 3 cases, 2 checks for the 0.2.2 slips, criteria 5–7.
+- **Grader v5** runs on native Windows; no check's logic changed.
+- **Grader v6** (a flaky grader, after the first grading): git's stderr warnings were read
+  as file names, a bare file name in `AGENTS.md` was not found in its folder, and the
+  grader venv lacked `hypothesis`. Both arms were re-graded. Before the fix the totals were
+  A 116/234 and C 216/234.
+- **Runner v3** records the platform, and a failed workspace cleanup no longer loses the
+  trial's record. One Godot trial left a headless Godot holding its workspace; its record
+  was rebuilt from its trace, which says so.
+- **Triggers** can run among competing skills and record every Skill call. **Judge**
+  tooling runs any repeat, swaps X and Y per case, and checks cited paths.
+
+### Not measured or not verified
+
+- **A comparison with 0.2.2.** Rounds 1–4 ran on another machine with Claude Code 2.1.241,
+  and `sonnet` then resolved to another model. Their raw runs are not here, and 0.2.2 was
+  not re-run.
+- **Models and agents:** only `claude-sonnet-5-5` through Claude Code. Codex was not run.
+- **Platforms:** only native Windows with Git Bash.
+- **Whether the real-test commands run.** The check confirms each target exists; it does
+  not run Godot, the CLI or the package.
+- **Whether the named skills then work well together** in a later session. The workflow
+  section is graded as text.
+- **Judge variance:** each pair was judged once, by a model of the same family as the
+  agent. Blinding is imperfect: C workspaces contain `tools/check_catalogues.py`.
+- **Mutation score:** not run.
+
+### Spend
+
+| Item | Cost |
+|---|---|
+| Trials, 48 (A $2.204, C $5.316) | $7.520 |
+| Harness smoke trial | $0.059 |
+| Trigger eval, skill alone, 60 runs | $7.874 |
+| Trigger eval, among competing skills, 60 runs | $8.457 |
+| Judge, 24 sessions | $2.338 |
+| **Total** | **$26.25** |
+
+### Next step
+
+Fix the three dev failures in a new candidate, then re-run C on all 8 cases (3 runs each)
+and judge it. At this round's prices that is about $8; the trigger eval need not be
+re-run unless the description changes. After that, the gate can be applied again.
+
+## Quick depth: 0.2.2 (rounds 1–4, before the Standard runs)
+
+Kept as it was written after round 4, with headings one level down. Its numbers come from
+another machine, runtime (Claude Code 2.1.241) and model, so they are not compared with
+the Standard runs above.
 
 **Verdict: provisional pass, with one decision open.** The open decision is how long the
 `SKILL.md` intro should be (see "Open after round 4").
@@ -18,7 +271,7 @@
 Round 4 re-ran every with-skill case on 0.2.2, so all the C results below come from one
 version.
 
-## Set-up
+### Set-up
 
 - **Method:** [skill-skill](https://github.com/wyc79/skill-skill), Quick depth plus two
   approved rounds. Arm A runs without the skill; arm C runs with it.
@@ -44,7 +297,7 @@ version.
   - Raw runs are in `runs/`, which is gitignored. One record per run is in
     [records.jsonl](records.jsonl).
 
-## Results (round 4, 0.2.2)
+### Results (round 4, 0.2.2)
 
 | Case | Split | Checks A | Checks C | Judge A | Judge C | Judge prefers | Cost A | Cost C | Time A | Time C |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -66,7 +319,7 @@ version.
 - **Cost and time:** the skill costs about 3.5 times as much and takes about 3.1 times as long
   per set-up. On the negative case it costs the same, because the skill is not loaded.
 
-### 0.2.2 against the previous version
+#### 0.2.2 against the previous version
 
 A second blinded judge compared each 0.2.2 C run with the previous C run on the same case.
 The previous runs are 0.2.0 for three cases and 0.2.1 for `consolidate-duplicates`.
@@ -80,7 +333,7 @@ The previous runs are 0.2.0 for three cases and 0.2.1 for `consolidate-duplicate
 
 The deterministic checks do not cover either regression.
 
-### What the agent did without the skill
+#### What the agent did without the skill
 
 - **No folder catalogues and no catalogue check** in any of the four cases that wrote agent
   docs. It kept one root map or registry, the pattern that went stale in PalimTeX and weave-ime.
@@ -95,7 +348,7 @@ The deterministic checks do not cover either regression.
   - reported no test counts.
 - **agents-md-existing:** stated no dependency direction.
 
-### What the skill changed (round 4)
+#### What the skill changed (round 4)
 
 - **Catalogues and the check:** every code folder got a catalogue and a `CLAUDE.md` import. The
   catalogue check was wired into the project's check command and seen red on an unlisted file.
@@ -114,7 +367,7 @@ The deterministic checks do not cover either regression.
   - tests went from 11 to 14;
   - the GB-to-TB change is the regression in the table above.
 
-## Triggering
+### Triggering
 
 The 20 queries in [../trigger_queries.json](../trigger_queries.json) were each run once with
 `claude -p`, with only this skill installed.
@@ -151,7 +404,7 @@ of runs:
   its first two tool calls.
 - **All 10 near misses stayed quiet** in every round.
 
-## Acceptance criteria ([../requirements.md](../requirements.md))
+### Acceptance criteria ([../requirements.md](../requirements.md))
 
 | # | Criterion | Result |
 |---|---|---|
@@ -160,7 +413,7 @@ of runs:
 | 3 | The skill validates | **Met.** `skills-ref validate build-essential` printed "Valid skill: build-essential", exit 0. This is the reference validator, installed from github.com/agentskills/agentskills (HEAD `83021e2b`) as skill-skill's `validation.md` directs. As a negative control, a copy with an unquoted `: ` in its description failed with "Invalid YAML in frontmatter". Rounds 2 and 3 had used the older PyPI package 0.1.1, which gave the same verdicts. |
 | 4 | The bundled scripts' unit tests pass | **Met.** 26 tests pass with `python3 -m unittest discover -s tests`. |
 
-## Open after round 4
+### Open after round 4
 
 1. **The length of the intro.** 0.2.2 cut the `SKILL.md` intro from 192 to 46 words.
    - **For the cut:** the deterministic checks did not move.
@@ -178,7 +431,7 @@ of runs:
 Fixed in round 4: the search for installed skills now reads `enabledPlugins` itself (see "What
 the skill changed").
 
-## Changes made during the evaluation
+### Changes made during the evaluation
 
 All of these were re-graded on both arms. The details are in the requirements change log.
 
@@ -211,7 +464,7 @@ All of these were re-graded on both arms. The details are in the requirements ch
     for position bias;
   - the switch to the Git skills-ref validator.
 
-## Iteration history
+### Iteration history
 
 | Round | Skill | C checks (A: 23/46) | Notes |
 |---|---|---|---|
@@ -220,7 +473,7 @@ All of these were re-graded on both arms. The details are in the requirements ch
 | 3 | 0.2.1 (`1bfae20b…`), 2 cases | 12/12 and 4/5 (45/46 with round 2) | Description names de-duplication first and gives the reason. E5: a parameter carries the caller's policy, never a copy of the owner's data. Triggers 19/20; the de-duplication query fired 1 of 4. |
 | 4 | 0.2.2 (`2d150810…`), all 5 cases | 45/46 | Description 935 → 688 characters; intro 192 → 46 words; direct `enabledPlugins` lookup. Triggers 20/20; the de-duplication queries fired 4 of 5 and 3 of 5. The judge preferred the previous version on 2 of 4 cases. |
 
-## Not measured or not verified
+### Not measured or not verified
 
 - **Variance:** one run per case per arm. Standard depth repeats each case 3 times. It would
   also settle item 1 above.
