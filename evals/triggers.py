@@ -10,19 +10,59 @@ Two runners:
   fired at least once; negatives: never fired). It needs plugin eval, which was in early
   access on Claude Code 2.1.241.
 
+With `--competitors` (runner p), each workspace also holds the skills most likely to compete
+for the same queries, copied from this machine: superpowers' brainstorming,
+test-driven-development, writing-skills and requesting-code-review, and code-winnow. Missing
+ones are skipped and listed. Every Skill call is recorded, so a miss shows which skill won.
+
 Usage: python3 evals/triggers.py [--runner p] [--runs 3] [--model sonnet] [--split dev|holdout]
+                                 [--competitors] [--budget 0.3] [--parallel 4]
 """
 import argparse
+import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = ROOT / "evals" / "runs" / "trigger-cases"
 MATCH = r'"skill"\s*:\s*"(?:[\w-]+:)?build-essential"'
+FIXTURE_GIT = {"GIT_AUTHOR_NAME": "Eval Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+               "GIT_COMMITTER_NAME": "Eval Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"}
+SUPERPOWERS = ["brainstorming", "test-driven-development", "writing-skills", "requesting-code-review"]
+
+
+def tree_sha(path):
+    h = hashlib.sha256()
+    for p in sorted(Path(path).rglob("*")):
+        if p.is_file():
+            h.update(p.relative_to(path).as_posix().encode())
+            h.update(p.read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()
+
+
+def find_competitors():
+    """[(name, folder, label)] for the competing skills installed here, newest superpowers first.
+    The label names the source without a home-directory path, so it can go into committed results."""
+    home = Path.home()
+    found = []
+    versions = sorted(home.glob(".claude/plugins/cache/*/superpowers/*/skills"),
+                      key=lambda p: [int(x) if x.isdigit() else x for x in re.split(r"[.-]", p.parent.name)])
+    for name in SUPERPOWERS:
+        hits = [v / name for v in versions if (v / name / "SKILL.md").is_file()]
+        if hits:
+            found.append((name, hits[-1], f"superpowers {hits[-1].parent.parent.name}"))
+    for base in (home / ".claude" / "skills", home / ".agents" / "skills"):
+        cw = base / "code-winnow"
+        if (cw / "SKILL.md").is_file():
+            found.append(("code-winnow", cw.resolve(), "code-winnow (user skill)"))
+            break
+    return found
 
 
 def write_cases(queries):
@@ -42,27 +82,34 @@ def write_cases(queries):
             f"---\ntype: tool_used\ntool: Skill\ninput_match: '{MATCH}'\n{bounds}\n---\n", encoding="utf-8")
 
 
-def fired_with_claude_p(q, model, budget):
-    """skill-skill's `claude -p` trigger recipe (backend-claude-code.md): a fresh workspace with only this
-    skill installed; did the session call the Skill tool with it? A query about existing code names a
-    `fixture` (a folder of evals/files/), copied in as a one-commit git repo, so the agent finds code
-    when it looks before deciding."""
-    import os, tempfile
-    query = q["query"]
+def fired_with_claude_p(q, idx, run, args, competitors, trace_dir):
+    """skill-skill's `claude -p` trigger recipe (backend-claude-code.md): a fresh workspace with this skill
+    installed (and, with --competitors, the competing skills beside it); did the session call the Skill tool
+    with it? A query about existing code names a `fixture` (a folder of evals/files/), copied in as a
+    one-commit git repo, so the agent finds code when it looks before deciding."""
     ws = Path(tempfile.mkdtemp(prefix="be-trigger-"))
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
     if q.get("fixture"):
         shutil.copytree(ROOT / "evals" / "files" / q["fixture"], ws, dirs_exist_ok=True)
-        subprocess.run("git init -q && git add -A && git commit -qm 'existing project'", shell=True, cwd=ws,
-                       capture_output=True)
-    shutil.copytree(ROOT / "build-essential", ws / ".claude" / "skills" / "build-essential")
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
-    cmd = [shutil.which("claude") or "claude", "-p", "--setting-sources", "project", "--model", model,
+        for git in (["git", "init", "-q"], ["git", "add", "-A"], ["git", "commit", "-qm", "existing project"]):
+            subprocess.run(git, cwd=ws, env=dict(env, **FIXTURE_GIT), capture_output=True)
+    skills = ws / ".claude" / "skills"
+    shutil.copytree(ROOT / "build-essential", skills / "build-essential")
+    for name, src, _ in competitors:
+        shutil.copytree(src, skills / name)
+    cmd = [shutil.which("claude") or "claude", "-p", "--setting-sources", "project", "--model", args.model,
            "--permission-mode", "auto", "--no-session-persistence", "--output-format", "stream-json", "--verbose",
-           "--max-budget-usd", str(budget), "--disallowedTools", "Bash(claude:*)", "--", query]
-    proc = subprocess.run(cmd, cwd=ws, env=env, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
+           "--max-budget-usd", str(args.budget), "--disallowedTools", "Bash(claude:*)", "--", q["query"]]
+    try:
+        proc = subprocess.run(cmd, cwd=ws, env=env, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=600, stdin=subprocess.DEVNULL)
+        stdout = proc.stdout
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
     shutil.rmtree(ws, ignore_errors=True)
-    fired, cost = False, None
-    for line in proc.stdout.splitlines():
+    (trace_dir / f"{idx:02d}-run-{run}.jsonl").write_text(stdout, encoding="utf-8")
+    fired, cost, called = False, None, []
+    for line in stdout.splitlines():
         try:
             msg = json.loads(line)
         except json.JSONDecodeError:
@@ -70,33 +117,51 @@ def fired_with_claude_p(q, model, budget):
         if msg.get("type") == "result":
             cost = msg.get("total_cost_usd")
         for block in (msg.get("message", {}) or {}).get("content", []) or [] if msg.get("type") == "assistant" else []:
-            if block.get("type") == "tool_use" and block.get("name") == "Skill" and \
-                    re.search(MATCH, json.dumps(block.get("input", {}))):
-                fired = True
-    return fired, cost
+            if block.get("type") == "tool_use" and block.get("name") == "Skill":
+                called.append(str((block.get("input") or {}).get("skill", "")))
+                if re.search(MATCH, json.dumps(block.get("input", {}))):
+                    fired = True
+    return fired, cost, called
 
 
 def main_claude_p(args, queries):
     import concurrent.futures as cf
+    competitors = find_competitors() if args.competitors else []
+    label = "competitors" if args.competitors else "alone"
+    if args.competitors:
+        missing = sorted(set(SUPERPOWERS + ["code-winnow"]) - {n for n, _, _ in competitors})
+        print("competing skills: " + ", ".join(f"{n} ({src})" for n, _, src in competitors)
+              + (f"; not found: {missing}" if missing else ""), flush=True)
+    trace_dir = ROOT / "evals" / "runs" / f"triggers-{label}"
+    if trace_dir.exists():
+        shutil.rmtree(trace_dir)
+    trace_dir.mkdir(parents=True)
     rows, correct, total = [], 0, 0.0
-    jobs = [(q, r) for q in queries for r in range(args.runs)]
-    with cf.ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(lambda j: (j[0], fired_with_claude_p(j[0], args.model, args.budget)), jobs))
-    for q in queries:
-        mine = [res for qq, res in results if qq is q]
-        rate = sum(f for f, _ in mine) / len(mine)
-        total += sum(c or 0 for _, c in mine)
+    jobs = [(i, q, r) for i, q in enumerate(queries) for r in range(1, args.runs + 1)]
+    with cf.ThreadPoolExecutor(max_workers=args.parallel) as pool:
+        results = list(pool.map(lambda j: (j[0], fired_with_claude_p(j[1], j[0], j[2], args, competitors, trace_dir)),
+                                jobs))
+    for i, q in enumerate(queries):
+        mine = [res for qi, res in results if qi == i]
+        rate = sum(f for f, _, _ in mine) / len(mine)
+        total += sum(c or 0 for _, c, _ in mine)
         ok = rate >= 0.5 if q["should_trigger"] else rate < 0.5
         correct += ok
-        rows.append({"query": q["query"], "split": q["split"], "should_trigger": q["should_trigger"], "fixture": q.get("fixture"),
-                     "trigger_rate": round(rate, 3), "correct": ok, "runs": len(mine)})
+        rows.append({"query": q["query"], "split": q["split"], "should_trigger": q["should_trigger"],
+                     "fixture": q.get("fixture"), "trigger_rate": round(rate, 3), "correct": ok, "runs": len(mine),
+                     "skills_called": [called for _, _, called in mine]})
         print(f"{'OK ' if ok else 'BAD'} rate={rate:.2f} {'+' if q['should_trigger'] else '-'} {q['query'][:70]}")
+    version = subprocess.run([shutil.which("claude") or "claude", "--version"], capture_output=True, text=True).stdout
     summary = {"accuracy": round(correct / len(rows), 3), "n_queries": len(rows), "runs_per_query": args.runs,
-               "model": args.model, "runner": "claude -p --setting-sources project, only this skill installed",
+               "model": args.model, "claude_version": version.strip(), "budget_usd_per_run": args.budget,
+               "runner": "claude -p --setting-sources project, " + (
+                   "this skill among competing skills" if competitors else "only this skill installed"),
+               "skill_sha256": tree_sha(ROOT / "build-essential"),
+               "competitors": [{"skill": n, "source": src, "sha256": tree_sha(p)} for n, p, src in competitors],
                "cost_usd": round(total, 4), "queries": rows}
-    (ROOT / "evals" / "runs").mkdir(parents=True, exist_ok=True)
-    (ROOT / "evals" / "runs" / "trigger-summary.json").write_text(json.dumps(summary, indent=2))
-    print(f"trigger accuracy {summary['accuracy']} over {len(rows)} queries; cost ${summary['cost_usd']}")
+    out = ROOT / "evals" / "runs" / f"trigger-summary-{label}.json"
+    out.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"trigger accuracy {summary['accuracy']} over {len(rows)} queries; cost ${summary['cost_usd']}; {out.name}")
     return 0
 
 
@@ -109,6 +174,9 @@ def main():
     ap.add_argument("--model", default="sonnet")
     ap.add_argument("--split", choices=["dev", "holdout"])
     ap.add_argument("--max-cost-usd", default="10")
+    ap.add_argument("--competitors", action="store_true",
+                    help="runner p: also install the competing skills found on this machine (see above)")
+    ap.add_argument("--parallel", type=int, default=4, help="runner p: query runs at once")
     args = ap.parse_args()
     queries = json.loads((ROOT / "evals" / "trigger_queries.json").read_text(encoding="utf-8"))
     if args.split:
