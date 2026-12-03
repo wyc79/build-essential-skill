@@ -51,7 +51,9 @@ Plugin skills are written `plugin:skill`. A skill in a skills folder goes by its
 
 Plan, Build (test first), Review and Verify always get a line, in any repository, however
 small. Add the other stages this project will use. Fill in the real check command and
-tracker. Example, for a user who has superpowers and the Karpathy guidelines:
+tracker. Create each folder a line names, such as `docs/plans/` or `docs/decisions/`, with a
+one-line `README.md` saying what goes there: the catalogue check fails on a named folder that
+does not exist. Example, for a user who has superpowers and the Karpathy guidelines:
 
 ```markdown
 ## Workflow

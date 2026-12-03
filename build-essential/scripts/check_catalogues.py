@@ -5,6 +5,8 @@ Fails (exit 1) when:
   - a code folder has no catalogue at or above it (below the repo root);
   - a file is not named, as a backticked path relative to the catalogue, in its nearest catalogue;
   - a backticked path in a catalogue does not exist;
+  - a backticked path or link in the root AGENTS.md does not exist, even one named to say it is
+    gone (build output, git-ignored files and paths outside the repository are skipped);
   - a catalogue lacks front matter `name`, `description` and `depends`, or is over --max-lines;
   - a catalogue is not linked from the root AGENTS.md;
   - a CLAUDE.md with an `@AGENTS.md` line is missing beside the root AGENTS.md or a catalogue.
@@ -45,6 +47,7 @@ IGNORE_DIRS = {
 }
 IGNORE_FILES = ["AGENTS.md", "CLAUDE.md", "*.meta", "*.uid", "*.import", "*.pyc", ".DS_Store", ".gitkeep"]
 BACKTICK = re.compile(r"`([^`\n]+)`")
+LINK = re.compile(r"\]\(([^)\s#]+)\)")
 FRONT = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
@@ -90,6 +93,33 @@ def looks_like_path(token):
     return "/" in token or PurePosixPath(token).suffix.lower() in PATH_EXT
 
 
+def git_ignored(root, rel):
+    try:
+        return subprocess.run(["git", "check-ignore", "-q", "--no-index", rel], cwd=root,
+                              capture_output=True, check=False).returncode == 0
+    except OSError:
+        return False
+
+
+def root_dead_paths(root, text, files, ignore_dirs):
+    """Backticked paths and link targets in the root AGENTS.md that do not exist in the repository."""
+    known = {str(f) for f in files} | {str(d) for f in files for d in f.parents if str(d) != "."}
+    dead = []
+    for tok in sorted(set(BACKTICK.findall(text)) | set(LINK.findall(text))):
+        if not looks_like_path(tok) or tok.startswith(("~", "/", "\\")):
+            continue  # a command, symbol or URL, or a path outside the repository
+        t = (tok[2:] if tok.startswith("./") else tok).rstrip("/")
+        parts = PurePosixPath(t).parts
+        if not parts or any(part in ignore_dirs for part in parts):
+            continue  # build output and caches need not exist in a fresh clone
+        if not (tok.endswith("/") or PurePosixPath(t).suffix.lower() in PATH_EXT or (root / parts[0]).exists()):
+            continue  # `owner/repo` and the like: no extension, no trailing slash, nothing of that name here
+        if (root / t).exists() or any(k == t or k.endswith("/" + t) for k in known) or git_ignored(root, t):
+            continue
+        dead.append(tok)
+    return dead
+
+
 def check(root, max_lines=60, claude_md=True, ignore_dirs=IGNORE_DIRS, ignore_files=IGNORE_FILES):
     """Return (problems, catalogue count, file count)."""
     root = Path(root).resolve()
@@ -104,6 +134,8 @@ def check(root, max_lines=60, claude_md=True, ignore_dirs=IGNORE_DIRS, ignore_fi
         problems.append("AGENTS.md: missing at the repository root")
     elif claude_md and not is_import(root / "CLAUDE.md"):
         problems.append("CLAUDE.md: missing at the root, or has no `@AGENTS.md` line")
+    for tok in root_dead_paths(root, root_text, list_files(root, ignore_dirs), ignore_dirs):
+        problems.append(f"AGENTS.md: names `{tok}`, which does not exist")
 
     shallow = set()
     for d in cat_dirs:
