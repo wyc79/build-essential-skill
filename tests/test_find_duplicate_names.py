@@ -61,6 +61,14 @@ class FindDuplicateNamesTest(unittest.TestCase):
         self.assertNotIn("helper", run([str(root)])[1])
         self.assertIn("helper x2", run([str(root), "--include-tests"])[1])
 
+    def test_skipped_folder_names_apply_inside_the_tree_only(self):
+        # The tree may itself sit under a folder named build, out or Temp (the Windows temp folder).
+        root = make_tree({"build/proj/a.py": "def to_posix(p):\n    pass\n",
+                          "build/proj/b.py": "def to_posix(p):\n    pass\n",
+                          "build/proj/build/c.py": "def to_posix(p):\n    pass\n"})
+        out = run([str(root / "build" / "proj")])[1]
+        self.assertIn("to_posix x2", out)
+
     def test_lifecycle_names_skipped(self):
         root = make_tree({"a.gd": "func _ready():\n\tpass\n", "b.gd": "func _ready():\n\tpass\n",
                           "A.cs": "    void Awake() {}\n    private void Awake() {}\n"})
