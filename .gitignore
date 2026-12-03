@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Agent session state
+.claude/
+
+# Raw evaluation output: transcripts and saved workspaces. Commit only evals/results/.
+evals/runs/
+
+.DS_Store

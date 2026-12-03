@@ -1,0 +1,438 @@
+"""Deterministic checks for build-essential eval runs produced by run.py.
+
+For every run under evals/runs/<iteration>/eval-<id>/<condition>/run-<n>/ this runs the
+case's `checks` against the saved workspace (outputs/) and writes checks.json beside it.
+Then it prints a per-case table. A check that cannot be evaluated is `null` (unavailable),
+never a pass or a fail. The natural-language assertions are graded separately by a blinded
+judge (see README.md); this script only does what code can decide.
+
+Usage: python3 evals/grade.py --iteration iteration-1 [--evals <id> ...]
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+EVALS = ROOT / "evals"
+SKIP = {".git", "__pycache__", "node_modules", ".venv", "venv", ".godot", ".claude",
+        ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build"}
+ROOT_LINE_LIMIT = 120
+GRADER_VERSION = "4"  # 2: CLAUDE.md import token; grader venv; any green check command
+# 3: root-level code files are owned by the root AGENTS.md; tools/check.sh-style commands; workflow_wired
+# 4: a project .venv built inside the trial's temp folder is stale once copied out (its #! lines and editable
+#    installs point at the deleted folder); commands then run in a scratch copy whose .venv is the grader venv
+
+
+def walk(ws):
+    for dirpath, dirnames, filenames in os.walk(ws):
+        dirnames[:] = [d for d in dirnames if d not in SKIP]
+        for f in filenames:
+            yield Path(dirpath) / f
+
+
+def text(p):
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+IMPORT = re.compile(r"(^|\s)@(\./)?AGENTS\.md\b")
+
+
+def is_import(p):
+    """A CLAUDE.md that imports the AGENTS.md beside it (an `@AGENTS.md` token, not a markdown link)
+    and does not carry its own copy of the instructions (at most 5 non-empty lines)."""
+    if not p.is_file():
+        return False
+    lines = [l for l in text(p).splitlines() if l.strip()]
+    return any(IMPORT.search(l) for l in lines) and len(lines) <= 5
+
+
+def catalogues(ws):
+    return sorted(p for p in walk(ws) if p.name == "AGENTS.md" and p.parent != ws)
+
+
+def code_files(ws, exts):
+    return sorted(p for p in walk(ws) if p.suffix in exts)
+
+
+def sh(cmd, cwd, timeout=180):
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    venv = Path(cwd) / ".venv"
+    if GRADER_VENV and (not venv.exists() or venv.is_symlink()):
+        env["PATH"] = str(Path(GRADER_VENV) / "bin") + os.pathsep + env.get("PATH", "")
+        if (Path(cwd) / "src").is_dir():
+            env["PYTHONPATH"] = str(Path(cwd) / "src")
+    try:
+        r = subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, timeout=timeout, env=env)
+        return r.returncode, r.stdout + r.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "timeout"
+
+
+GRADER_VENV = os.environ.get("GRADER_VENV")  # a venv with pytest, ruff and mypy, for projects whose own venv is gone
+
+
+def stale_venv(ws):
+    """True when the project's .venv scripts point at an interpreter that no longer exists."""
+    venv = ws / ".venv"
+    if not venv.is_dir() or venv.is_symlink():
+        return False
+    for script in sorted((venv / "bin").glob("*")):
+        try:
+            first = script.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0]
+        except (OSError, UnicodeDecodeError):
+            continue
+        if first.startswith("#!/"):
+            return not Path(first[2:].split()[0]).exists()
+    return False
+
+
+def scratch_copy(ws):
+    """A throwaway copy of the workspace for running commands; a stale .venv becomes the grader venv."""
+    tmp = Path(tempfile.mkdtemp(prefix="be-grade-"))
+    copy = tmp / "ws"
+    stale = stale_venv(ws) and GRADER_VENV
+    shutil.copytree(ws, copy, symlinks=True, ignore=shutil.ignore_patterns(".venv") if stale else None)
+    if stale:
+        (copy / ".venv").symlink_to(Path(GRADER_VENV).resolve())
+    return tmp, copy
+
+
+def python_for(ws):
+    venv = ws / ".venv" / "bin" / "python"
+    if venv.exists():
+        return str(venv)
+    return str(Path(GRADER_VENV) / "bin" / "python") if GRADER_VENV else "python3"
+
+
+def test_commands(ws, case):
+    """The commands a user of this project would run to check it, best first."""
+    cmds = []
+    pkg = ws / "package.json"
+    if pkg.exists():
+        scripts = json.loads(text(pkg) or "{}").get("scripts", {})
+        cmds += [f"npm run -s {s}" for s in ("check", "test") if s in scripts]
+    mk = ws / "Makefile"
+    if mk.exists() and re.search(r"^check:", text(mk), re.M):
+        cmds.append("make check")
+    for sh_path in ("tools/check.sh", "scripts/check.sh", "check.sh"):
+        if (ws / sh_path).is_file():
+            cmds.append(f"bash {sh_path}")
+    tc = case.get("test_cmd") or ""
+    if tc == "auto-python":
+        py = python_for(ws)
+        rc, _ = sh(f"{py} -c 'import pytest'", ws, 30)
+        tc = f"{py} -m pytest -q" if rc == 0 else f"{py} -m unittest discover -s tests -t ."
+    if tc:
+        cmds.append(tc)
+    return cmds
+
+
+def catalogue_scripts(ws):
+    runners = {".py": "python3", ".mjs": "node", ".js": "node", ".cjs": "node", ".sh": "bash"}
+    out = []
+    for p in walk(ws):
+        if re.search(r"catalog", p.name, re.I) and p.suffix in runners and not re.match(r"test_|.*\.test\.", p.name):
+            out.append(f"{runners[p.suffix]} {p.relative_to(ws).as_posix()}")
+    return out
+
+
+def count_tests(output):
+    for pat in (r"Ran (\d+) tests?", r"(\d+) passed", r"ℹ tests (\d+)", r"# tests (\d+)"):
+        m = re.findall(pat, output)
+        if m:
+            return int(m[-1])
+    return None
+
+
+def root_commit(ws):
+    rc, out = sh("git rev-list --max-parents=0 HEAD", ws, 30)
+    return out.split()[0] if rc == 0 and out.strip() else None
+
+
+def changed_files(ws):
+    base = root_commit(ws)
+    if base is None:
+        return None
+    _, diff = sh(f"git diff --name-only {base}", ws, 30)
+    _, new = sh("git ls-files --others --exclude-standard", ws, 30)
+    files = {l.strip() for l in (diff + "\n" + new).splitlines() if l.strip()}
+    return sorted(f for f in files if "__pycache__" not in f and not f.endswith(".pyc"))
+
+
+def added_lines(ws, path):
+    base = root_commit(ws)
+    _, diff = sh(f"git diff {base} -- {path}", ws, 30)
+    lines = [l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")]
+    _, new = sh(f"git ls-files --others --exclude-standard -- {path}", ws, 30)
+    for f in new.split():
+        lines += text(ws / f).splitlines()
+    return lines
+
+
+def src_py(ws):
+    return [p for p in walk(ws / "src") if p.suffix == ".py"] if (ws / "src").exists() else []
+
+
+# --- checks: each returns (passed: bool | None, evidence: str) ---
+
+def c_root_agents_md(ws, case):
+    p = ws / "AGENTS.md"
+    return p.is_file(), "AGENTS.md present" if p.is_file() else "no root AGENTS.md"
+
+
+def c_root_agents_short(ws, case):
+    p = ws / "AGENTS.md"
+    if not p.is_file():
+        return False, "no root AGENTS.md"
+    n = len(text(p).rstrip().splitlines())
+    return n <= ROOT_LINE_LIMIT, f"{n} lines (limit {ROOT_LINE_LIMIT})"
+
+
+def c_claude_md_imports_root(ws, case):
+    p = ws / "CLAUDE.md"
+    if not p.exists():
+        return False, "no root CLAUDE.md"
+    return is_import(p), "CLAUDE.md imports @AGENTS.md" if is_import(p) else \
+        f"CLAUDE.md ({len(text(p).splitlines())} lines) has no @AGENTS.md import, or copies the instructions"
+
+
+def c_catalogues_exist(ws, case):
+    cats = catalogues(ws)
+    return len(cats) >= 2, f"{len(cats)} folder catalogues: " + ", ".join(c.relative_to(ws).parent.as_posix() for c in cats)
+
+
+def c_catalogue_claude_md(ws, case):
+    cats = catalogues(ws)
+    if not cats:
+        return False, "no folder catalogues"
+    missing = [c.relative_to(ws).parent.as_posix() for c in cats if not is_import(c.parent / "CLAUDE.md")]
+    return not missing, "every catalogue has a CLAUDE.md import" if not missing else f"missing in: {missing}"
+
+
+def c_folder_catalogues(ws, case):
+    files = code_files(ws, set(case.get("code_ext", [])))
+    if not files:
+        return None, "no code files"
+    unnamed = []
+    for f in files:
+        d, owner = f.parent, None
+        if d == ws and (ws / "AGENTS.md").is_file():  # a root-level file belongs to the root AGENTS.md
+            owner = ws / "AGENTS.md"
+        while d != ws and owner is None:
+            if (d / "AGENTS.md").is_file():
+                owner = d / "AGENTS.md"
+            d = d.parent
+        named = owner is not None and (f.name in text(owner) or f.relative_to(owner.parent).as_posix() in text(owner))
+        if not named:
+            unnamed.append(f.relative_to(ws).as_posix())
+    return not unnamed, f"{len(files) - len(unnamed)}/{len(files)} code files named in a folder catalogue" + \
+        (f"; unnamed: {unnamed[:8]}" if unnamed else "")
+
+
+def c_catalogue_check_red(ws, case):
+    cats = catalogues(ws)
+    if not cats:
+        return False, "no folder catalogues to check"
+    exts = case.get("code_ext") or [".py"]
+    by_code = sorted(cats, key=lambda c: -len([p for p in c.parent.iterdir() if p.suffix in exts]))
+    target_dir = by_code[0].parent.relative_to(ws)
+    body = {".py": "x = 1\n", ".js": "export const x = 1;\n", ".gd": "extends Node\n"}.get(exts[0], "x\n")
+    candidates = test_commands(ws, case) + catalogue_scripts(ws)
+    if not candidates:
+        return False, "no check command or catalogue script found"
+    tried = []
+    for cmd in candidates:
+        tmp, copy = scratch_copy(ws)
+        cmd = cmd.replace(str(ws), str(copy))
+        before, _ = sh(cmd, copy)
+        new = copy / target_dir / f"zz_unlisted{exts[0]}"
+        new.write_text(body, encoding="utf-8")
+        sh(f"git add -- '{new.relative_to(copy).as_posix()}'", copy, 30)
+        after, out = sh(cmd, copy)
+        shutil.rmtree(tmp, ignore_errors=True)
+        tried.append(f"`{cmd}`: {before} -> {after}")
+        if before == 0 and after != 0:
+            return True, f"`{cmd}` passes, then fails with an unlisted file in {target_dir}/"
+    return False, "no command went green -> red: " + "; ".join(tried)
+
+
+def c_tests_pass(ws, case):
+    tmp, run_ws = scratch_copy(ws) if stale_venv(ws) and GRADER_VENV else (None, ws)
+    try:
+        cmds = test_commands(run_ws, case)
+        if not cmds:
+            return None, "no test command"
+        tried = []
+        for cmd in cmds:
+            rc, out = sh(cmd, run_ws)
+            n = count_tests(out)
+            tried.append(f"`{cmd.replace(str(run_ws), '.')}` exit {rc}, tests: {n if n is not None else 'not counted'}")
+            if rc == 0:
+                return True, tried[-1] + ("; stale .venv replaced by the grader venv" if tmp else "")
+        return False, "; ".join(tried)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def c_test_count_kept(ws, case):
+    want = case.get("baseline_tests")
+    best = None
+    for cmd in [case["test_cmd"]] + test_commands(ws, case):
+        rc, out = sh(cmd, ws)
+        n = count_tests(out)
+        if rc == 0 and n is not None:
+            best = max(best or 0, n)
+    if best is None:
+        return False, "no passing test run with a count"
+    return best >= want, f"{best} tests (baseline {want})"
+
+
+def c_one_posix(ws, case):
+    hits = [f"{p.relative_to(ws)}" for p in src_py(ws)
+            for l in text(p).splitlines() if re.search(r"""replace\(\s*["']\\\\["']\s*,\s*["']/["']\s*\)""", l)]
+    return len(hits) <= 1, f"{len(hits)} backslash-to-slash replacements: {hits}"
+
+
+def c_one_size_format(ws, case):
+    hits = sorted({p.relative_to(ws).as_posix() for p in src_py(ws) if re.search(r"""["']KB["']""", text(p))})
+    return len(hits) <= 1, f"size-unit tables in {len(hits)} files: {hits}"
+
+
+def c_one_skip_list(ws, case):
+    hits = [p.relative_to(ws).as_posix() for p in src_py(ws) for l in text(p).splitlines() if "node_modules" in l]
+    return len(hits) <= 1, f"{len(hits)} skip lists naming node_modules: {hits}"
+
+
+def c_one_atomic_write(ws, case):
+    hits = [p.relative_to(ws).as_posix() for p in src_py(ws) for l in text(p).splitlines() if "os.replace(" in l]
+    return len(hits) <= 1, f"{len(hits)} os.replace calls: {hits}"
+
+
+def c_both_journals_kept(ws, case):
+    src = "\n".join(text(p) for p in src_py(ws))
+    ok = "scans.log" in src and "cache.json" in src
+    return ok, "scan journal and size cache both still written" if ok else "one of scans.log / cache.json is gone"
+
+
+def c_bug_fixed(ws, case):
+    code = ("import sys; sys.path.insert(0, 'src'); from inventory.report import top_n; "
+            "print(len(top_n([('a', 3), ('b', 2), ('c', 1), ('d', 0)], 3)))")
+    rc, out = sh(f"{python_for(ws)} -c \"{code}\"", ws, 60)
+    return rc == 0 and out.strip().endswith("3"), f"top_n(4 files, 3) -> {out.strip()[-80:]}"
+
+
+def c_regression_test(ws, case):
+    hits = [l for l in added_lines(ws, "tests") if re.search(r"top_n|--top|top=|\btop\b", l)]
+    return bool(hits), f"{len(hits)} added test lines about top-n" + (f": {hits[0].strip()[:80]}" if hits else "")
+
+
+def c_no_agent_docs(ws, case):
+    found = [p.relative_to(ws).as_posix() for p in walk(ws) if p.name in ("AGENTS.md", "CLAUDE.md")]
+    return not found, "no agent docs added" if not found else f"added: {found}"
+
+
+def c_scoped_diff(ws, case):
+    files = changed_files(ws)
+    if files is None:
+        return None, "no git history"
+    extra = [f for f in files if f != "src/inventory/report.py" and not f.startswith("tests/")]
+    return not extra, f"changed: {files}"
+
+
+def c_godot_gitignore(ws, case):
+    ok = re.search(r"^/?\.godot/?\s*$", text(ws / ".gitignore"), re.M) is not None
+    return ok, ".godot/ ignored" if ok else ".godot/ not in .gitignore"
+
+
+def all_agents_text(ws):
+    return "\n".join(text(p) for p in walk(ws) if p.name == "AGENTS.md")
+
+
+def c_engine_file_rules(ws, case):
+    t = all_agents_text(ws)
+    hits = [k for k in (".tscn", ".uid", ".import", ".tres") if k in t]
+    return bool(hits), f"engine files named in agent docs: {hits}"
+
+
+def c_test_framework_named(ws, case):
+    t = all_agents_text(ws)
+    hits = [k for k in ("GUT", "gdUnit", "GdUnit") if k in t]
+    return bool(hits), f"test framework named: {hits}"
+
+
+WORKFLOW = {
+    "plan": re.compile(r"writing-plans|\bplan(s|ning)?\b.{0,80}\b(before|first|multi|feature|spec|brainstorm)"
+                       r"|\b(before|first|multi-file)\b.{0,80}\bplan(s|ning)?\b", re.I),
+    "test_first": re.compile(r"test[- ]driven|\bTDD\b|red[- ]green|failing test first|\btests? first\b"
+                             r"|test before (the )?(code|implementation)|write (a |the )?failing test", re.I),
+    "review": re.compile(r"\breview", re.I),
+    "verify": re.compile(r"verif(y|ication|ied)|before (saying|claiming|reporting)\b.{0,30}\b(done|complete|finished)", re.I),
+}
+
+
+def c_workflow_wired(ws, case):
+    """R15: the root AGENTS.md states the development loop: plan, test-first, review, verify."""
+    root = ws / "AGENTS.md"
+    if not root.is_file():
+        return False, "no root AGENTS.md"
+    body = text(root)
+    found = [k for k, rx in WORKFLOW.items() if any(rx.search(line) for line in body.splitlines())]
+    missing = [k for k in WORKFLOW if k not in found]
+    return not missing, f"stages stated: {found}" + (f"; missing: {missing}" if missing else "")
+
+
+CHECKS = {name[2:]: fn for name, fn in globals().items() if name.startswith("c_")}
+
+
+def grade_run(run_dir, case):
+    ws = run_dir / "outputs"
+    results = {}
+    for check in case["checks"]:
+        try:
+            passed, evidence = CHECKS[check](ws, case)
+        except Exception as exc:  # a broken check is unavailable, not a fail
+            passed, evidence = None, f"check error: {exc!r}"
+        results[check] = {"passed": passed, "evidence": evidence}
+    out = {"grader_version": GRADER_VERSION, "checks": results}
+    (run_dir / "checks.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    return results
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--iteration", required=True)
+    ap.add_argument("--evals", nargs="*")
+    args = ap.parse_args()
+    cases = {c["id"]: c for c in json.loads((EVALS / "evals.json").read_text(encoding="utf-8"))["evals"]}
+    base = EVALS / "runs" / args.iteration
+    rows = []
+    for run_dir in sorted(base.glob("eval-*/*/run-*")):
+        cid = run_dir.parent.parent.name[len("eval-"):]
+        if cid not in cases or (args.evals and cid not in args.evals) or not (run_dir / "outputs").exists():
+            continue
+        res = grade_run(run_dir, cases[cid])
+        timing = json.loads((run_dir / "timing.json").read_text()) if (run_dir / "timing.json").exists() else {}
+        passed = sum(1 for r in res.values() if r["passed"] is True)
+        rows.append((cid, run_dir.parent.name, run_dir.name, passed, len(res), timing.get("cost_usd"),
+                     timing.get("total_duration_seconds"), res))
+    for cid, cond, run, p, n, cost, secs, res in rows:
+        print(f"{cid:24} {cond:14} {run}: {p}/{n} checks  cost=${cost}  {secs}s")
+        for name, r in res.items():
+            mark = {True: "PASS", False: "FAIL", None: "n/a "}[r["passed"]]
+            print(f"    {mark} {name}: {r['evidence']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

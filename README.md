@@ -1,2 +1,190 @@
-# build-essential-skill
+# build-essential
 
+**Set up a repository for agent-assisted development.**
+
+With the skill's set-up, coding agents:
+
+- reuse what exists instead of rebuilding it;
+- know when they have broken something;
+- work in a planned, test-first, reviewed loop.
+
+An Agent Skill for starting a new package, library, CLI, app or game repository, and for
+retrofitting an existing one. It wires the development loop to the skills you already use, such
+as superpowers, the Karpathy guidelines and the TDD skills, instead of restating them. It
+de-duplicates code only when you ask. It works with Claude Code, Codex and any agent that reads
+`AGENTS.md`.
+
+## Why
+
+Agents rebuild what they cannot find. The usual fix, one big map in the root `AGENTS.md`, goes
+stale: an agent editing one folder treats the root file as outside its task. In the two projects
+this skill comes from, that led to:
+
+- a demo project rebuilt although an identical fixture already existed;
+- 5 resolvers for the same thing;
+- 7 copies of one regex;
+- 9 skip lists;
+- about 35 inline status checks that disagreed in 3 places.
+
+Two more facts surprised us:
+
+- **Claude Code does not read `AGENTS.md` on its own.** Headless `claude -p` runs never saw the
+  root `AGENTS.md` until a `CLAUDE.md` holding `@AGENTS.md` was added.
+- **A folder's `CLAUDE.md` is loaded only when a file there is opened with Read.** Shell `cat`
+  or a new file write loads nothing.
+
+## What it sets up
+
+| Piece | What it is |
+|---|---|
+| Root `AGENTS.md` | At most 120 lines: what the project is; the check and real-test commands; an index of the folder catalogues; the dependency direction; the rules for reusing code and for tests; what never to do without asking |
+| `CLAUDE.md` | One line, `@AGENTS.md`, beside every `AGENTS.md`, so Claude Code loads it |
+| Folder catalogues | An `AGENTS.md` of at most 60 lines per code folder. It says what the folder owns, where each file and its main functions are, what it may depend on, how to test it, and the rules for changing it. Updated in the same commit as the files. |
+| Catalogue check | [`check_catalogues.py`](build-essential/scripts/check_catalogues.py), wired into the project's check command. It fails when a file is missing from its catalogue, a named path is gone, a catalogue is too long or not indexed, or a code folder has none. Shown failing once before it counts. |
+| Check and real-test commands | One command for types, lint, format, unit tests and the catalogue check. One that builds what ships and runs it the way a user would. Tools are picked per ecosystem: TS, Python, C/C++, C#/Unity, Godot, Rust, Go. |
+| Test rules | Baseline first; counts never drop; existing tests are the spec (nothing loosened); bug fixes come with a test seen failing; a pass on retry is a failure; test data is invented |
+| Workflow | A section of the root `AGENTS.md`, one line per stage: shape, plan, build test-first, debug, delegate (at most 3 subagents), review, verify. Each line names the skill you have installed for that stage (superpowers, `karpathy-guidelines`, a TDD skill, `code-winnow`, …), then the rule for an agent without it. Questions go to a tracker, not into TODO comments. |
+| Team plugin settings | For Claude Code, the project's `.claude/settings.json` lists those plugins, so teammates enable the same ones. Written in a new repository, proposed in an existing one. |
+| Code graph, when it pays | For a large repository, or before a cross-cutting change: an impact aid such as code-review-graph, built after the layout settles. Never part of the check. |
+
+For an **existing** repository it first records the test baseline and writes the catalogues
+(the map). It then looks for duplicates:
+
+1. A same-name scan, with
+   [`find_duplicate_names.py`](build-essential/scripts/find_duplicate_names.py).
+2. A shared-literal scan (`--literals`), for the same list, set or regex written out under
+   different names.
+3. A mechanism review, for the same job done under different names.
+
+When you asked for de-duplication, it then:
+
+1. Draws up a drift table: every copy run on the same edge inputs, one row per difference.
+2. Writes characterization tests that pin each caller's current output, before any merge.
+3. Decides each difference. The default is to preserve it as a parameter.
+4. Merges in packages, ordered by bug risk.
+5. Records the duplicates kept on purpose.
+
+Otherwise it reports what it found and leaves the code alone.
+
+## Install
+
+```sh
+npx skills add wyc79/build-essential-skill
+```
+
+Or copy the skill folder into your agent's skills directory:
+
+```sh
+git clone https://github.com/wyc79/build-essential-skill
+cp -r build-essential-skill/build-essential ~/.claude/skills/
+```
+
+Start a new agent session afterwards.
+
+## Use
+
+> I'm starting a new Godot 4 deckbuilder in this repo. Set it up so Claude Code and Codex can build it with me
+> without re-creating systems.
+
+> Write the AGENTS.md for this repo; agents keep re-writing helpers that already exist.
+
+> Set this repo up for AI-assisted development with Claude Code: workflow, skills, test-first, review.
+
+> This repo is full of copy-pasted helpers from AI agents. Reorganise it and merge the duplicates without
+> breaking anything.
+
+It does not trigger for a single bug fix or feature, or for building one feature test-first, in a
+repository that is already organised. Those follow the repository's own `AGENTS.md` and the
+skills it names.
+
+## Layout
+
+```text
+build-essential/            # the installable skill
+├── SKILL.md                # the two modes (new / existing), what each step must produce, the report
+├── references/             # how to do each step; read when the step comes up
+│   ├── agents-md.md        # root template, CLAUDE.md import, catalogue format, the check
+│   ├── workflow.md         # the development loop, which skill runs each stage, team settings, code graphs
+│   ├── consolidate.md      # duplicate scan, mechanism review, merge packages, subagent briefs
+│   ├── testing.md          # check vs real tests, fixture runs, the test rules, flaky tests
+│   ├── tools.md            # tools by ecosystem, duplicate finders, code graphs
+│   └── games.md            # Unity and Godot hard rules, boundaries, headless smoke tests
+└── scripts/                # Python 3.9+, standard library only
+    ├── check_catalogues.py
+    └── find_duplicate_names.py
+tests/                      # unit tests for the scripts: python3 -m unittest discover -s tests
+evals/                      # requirements, eval cases, fixtures, runner, grader, results
+```
+
+## Skills it points to
+
+These are named in a project's `AGENTS.md` only when you have them installed. An agent without
+them follows the one-line rule beside each name.
+
+| Stage | Skills |
+|---|---|
+| Shape, plan, isolate | [superpowers](https://github.com/obra/superpowers): `brainstorming`, `writing-plans`, `executing-plans`, `using-git-worktrees`; mattpocock-skills `grilling` |
+| Build, debug | superpowers `test-driven-development`, `systematic-debugging`; mattpocock-skills `tdd`, `diagnosing-bugs`; [Karpathy guidelines](https://github.com/forrestchang/andrej-karpathy-skills) |
+| Delegate, review, verify | superpowers `subagent-driven-development`, `requesting-code-review`, `verification-before-completion`; `code-winnow` |
+| Agent docs, skills | mattpocock-skills `writing-for-agents`; [skill-skill](https://github.com/wyc79/skill-skill) |
+
+## Requirements and permissions
+
+- **Python 3.9+** for the two scripts (standard library only). git is used when present.
+- **The skill installs nothing globally.** Project tools such as ruff, eslint and GUT are added
+  as project-local dev dependencies.
+- **Asks first, in an existing repository:**
+  - moving or renaming files;
+  - changing behaviour users would notice;
+  - adding dependencies or team plugin settings;
+  - merging duplicates you did not ask it to merge.
+- **Never unasked:** pushing or publishing.
+
+## Evaluation
+
+Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in this order:
+
+1. requirements ([evals/requirements.md](evals/requirements.md));
+2. eval cases, written before the skill;
+3. a no-skill baseline;
+4. the same cases with the skill.
+
+Results for 0.2.2 at Quick depth plus two extra rounds, on sonnet, one run per case:
+
+| | Without the skill | With it |
+|---|---|---|
+| Deterministic checks, 5 cases | 23/46 | 45/46 |
+| Blinded judge's assertions | 5/20 | 19/20 |
+| Judge's preference | | the skill's output in 4 of 5 cases; a tie on the negative case |
+| Trigger queries correct | | 20/20 (one run each) |
+| Cost per set-up | | about 3.5× |
+| skills-ref reference validator | | valid |
+
+Details, per-case numbers and what still fails are in
+[evals/results/summary.md](evals/results/summary.md).
+
+## Known limitations
+
+- **Quick-depth evaluation:** one run per case per arm, one model, five cases. The verdict is
+  provisional.
+- **Clean-up-only requests do not always trigger.** "Dedupe this codebase" with no mention of
+  agents loaded the skill in 4 of 5 and 3 of 5 runs. In the other runs the agent
+  de-duplicated on its own. For such requests, invoke the skill by name (`/build-essential`).
+- **Two rules slipped in single runs.**
+  - One Godot set-up named a headless real test but created no scene for it.
+  - One de-duplication changed a size format for every caller and flagged it, instead of
+    waiting for a decision.
+
+  Check that the real-test command runs, and read "Behaviour differences" in the report.
+- **Workflow lines are pointers.** A teammate without the named skills follows the one-line rule
+  beside each name. Committed plugin settings enable the plugins but do not install them.
+- **The catalogue check needs Python.** Repositories that must not depend on Python can port it
+  as a test in their own framework, as PalimTeX did in TypeScript.
+- **Hand-written catalogues can still go stale in their prose.** The check catches missing and
+  dead paths, not a description that is wrong.
+- **`find_duplicate_names.py` finds copies by name, and with `--literals`, by shared lists and
+  regexes.** The same job written differently needs the mechanism review.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

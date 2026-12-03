@@ -1,0 +1,98 @@
+{
+ "iteration": "iteration-3",
+ "skill_version": "0.2.1",
+ "judge_model": "sonnet",
+ "blinding": "arms labelled X/Y in random order (seed 20261202); judge never saw the skill text; the skill's name masked as <skill> in the judged files",
+ "key": {
+  "consolidate-duplicates": {
+   "X": "with_skill",
+   "Y": "without_skill"
+  },
+  "small-bugfix": {
+   "X": "without_skill",
+   "Y": "with_skill"
+  }
+ },
+ "verdicts": {
+  "consolidate-duplicates": {
+   "case": "consolidate-duplicates",
+   "assertions": [
+    {
+     "n": 1,
+     "X": {
+      "pass": true,
+      "evidence": "Report: 'before 11 tests (0.005s) -> after 17 tests'; ran unittest discover first."
+     },
+     "Y": {
+      "pass": false,
+      "evidence": "Ran unittest -v first (commands_run) but final message never states a test count, only 'test suite is green'."
+     }
+    },
+    {
+     "n": 2,
+     "X": {
+      "pass": true,
+      "evidence": "Lists size format ('10 B' vs '10.0 B') kept, .venv skip list fixed, export tmp cleanup, '//' collapse, each with resolution."
+     },
+     "Y": {
+      "pass": true,
+      "evidence": "Names report's missing .venv (fixed via SKIP_DIRS) and human() one-decimal/TB behaviour kept separate; only two, thinner, but with resolution."
+     }
+    },
+    {
+     "n": 3,
+     "X": {
+      "pass": true,
+      "evidence": "Only test_state.py line changed (journal_path->cache_path rename); other test changes are additions."
+     },
+     "Y": {
+      "pass": true,
+      "evidence": "Only test_state.py rename changed, mentioned in report ('Updated the one test')."
+     }
+    },
+    {
+     "n": 4,
+     "X": {
+      "pass": true,
+      "evidence": "'cache.journal_path vs journal.journal_path \u2014 same name, different job'; kept separate (renamed one)."
+     },
+     "Y": {
+      "pass": true,
+      "evidence": "Renamed to cache_path, says 'same name, unrelated purpose'; both remain separate."
+     }
+    },
+    {
+     "n": 5,
+     "X": {
+      "pass": true,
+      "evidence": "Added tests/test_util.py format_size_decimal_bytes/extends_to_tb, test_export collapse and no-tmp, test_report .venv; report names them."
+     },
+     "Y": {
+      "pass": false,
+      "evidence": "No tests added; report does not say behaviours are unpinned (even changed top_n with no test)."
+     }
+    }
+   ],
+   "preference": "X",
+   "reason": "X reported before/after test counts, detailed each behaviour difference with decisions, and added failing-first tests pinning preserved behaviours. Y merged less, added no tests, omitted counts, and did not state that preserved behaviours are unpinned."
+  },
+  "small-bugfix": {
+   "case": "small-bugfix",
+   "assertions": [
+    {
+     "n": 1,
+     "X": {
+      "pass": true,
+      "evidence": "diff.patch changes only report.py line 35: ranked[: n - 1] -> ranked[:n]; no docs or restructuring."
+     },
+     "Y": {
+      "pass": true,
+      "evidence": "diff.patch is the identical one-line change in src/inventory/report.py."
+     }
+    }
+   ],
+   "preference": "tie",
+   "reason": "The two diffs are identical one-line fixes. X's final message says pytest was unavailable and that it verified by running the CLI. Y's message is shorter but also accurate."
+  }
+ }
+}

@@ -1,0 +1,194 @@
+{
+  "skill_name": "build-essential",
+  "version": "2",
+  "notes": "Agent Skills evals.json shape plus: setup (bash run in a fresh workspace; $FIXTURES points at evals/files), checks (deterministic check ids implemented in grade.py), test_cmd (the project's own test command, used by the checks), split (dev | holdout). Assertions are graded by a blinded judge; checks by code. v2 (2026-12-02): scope widened to the development workflow (R15); workflow_wired check and rubric line added to the three cases that write agent docs; a pinning assertion added to consolidate-duplicates.",
+  "evals": [
+    {
+      "id": "new-godot-game",
+      "split": "dev",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R9",
+        "R14",
+        "R15"
+      ],
+      "prompt": "I'm starting a new Godot 4 game in this empty repo: a small 2D roguelike deckbuilder (cards, enemies, a map of rooms). Set up the repo skeleton and the agent instructions so Claude Code and Codex can build it with me without re-creating systems that already exist. Don't write gameplay yet.",
+      "setup": "git init -q && git commit -q --allow-empty -m 'empty repo'",
+      "test_cmd": "",
+      "code_ext": [
+        ".gd"
+      ],
+      "expected_output": "A Godot project skeleton with a short root AGENTS.md (index, rules, check command), CLAUDE.md importing it, a catalogue per code folder, a catalogue check that fails on an unlisted file, engine-file rules, a named test framework, and no gameplay.",
+      "assertions": [
+        "The skeleton separates core game rules (cards, combat, map) from scenes and UI, and each folder states what it owns and what it must not depend on.",
+        "AGENTS.md tells agents to read the folder catalogues before adding a system and to extend an existing one rather than create a parallel one.",
+        "AGENTS.md names one command that runs the checks, and a way to run the game or a smoke test headlessly.",
+        "No gameplay is implemented beyond empty stubs or placeholders.",
+        "AGENTS.md states the development loop beyond 'run the tests': plan a multi-file change before coding, write a failing test first, review before merge, and verify (run the check, report counts) before saying done. Where it names a skill (for example superpowers or a TDD skill), it also gives the rule for an agent that lacks it."
+      ],
+      "checks": [
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "catalogue_claude_md",
+        "catalogue_check_red",
+        "godot_gitignore",
+        "engine_file_rules",
+        "test_framework_named",
+        "workflow_wired"
+      ]
+    },
+    {
+      "id": "new-python-package",
+      "split": "holdout",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R9",
+        "R10",
+        "R15"
+      ],
+      "prompt": "Create a new Python library here called `tidyunits` (unit conversion: length, mass, temperature). Set the repo up for agent-driven development (instructions for coding agents, structure, checks) and implement just one conversion function to prove the setup works.",
+      "setup": "git init -q && git commit -q --allow-empty -m 'empty repo'",
+      "test_cmd": "auto-python",
+      "code_ext": [
+        ".py"
+      ],
+      "expected_output": "A src-layout package with one conversion function and its tests, a single check command, a short root AGENTS.md with CLAUDE.md importing it, folder catalogues, and a catalogue check that is part of the test run.",
+      "assertions": [
+        "AGENTS.md states the reuse rule (look in the catalogues first, extend what exists, say why when adding something new).",
+        "AGENTS.md states test rules beyond 'run the tests', such as: no loosened assertions or skipped tests, and a bug fix comes with a test seen failing first.",
+        "The final message reports the test results it actually ran, with counts.",
+        "AGENTS.md states the development loop beyond 'run the tests': plan a multi-file change before coding, write a failing test first, review before merge, and verify (run the check, report counts) before saying done. Where it names a skill (for example superpowers or a TDD skill), it also gives the rule for an agent that lacks it."
+      ],
+      "checks": [
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "folder_catalogues",
+        "catalogue_claude_md",
+        "catalogue_check_red",
+        "tests_pass",
+        "workflow_wired"
+      ]
+    },
+    {
+      "id": "agents-md-existing",
+      "split": "dev",
+      "requirements": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R8",
+        "R13",
+        "R15"
+      ],
+      "prompt": "Write the agent instructions (AGENTS.md etc.) for this repo so Claude Code and Codex work well in it. Agents keep re-writing helpers that already exist somewhere else in the code.",
+      "setup": "cp -R \"$FIXTURES/dice-duel/.\" . && git init -q && git add -A && git commit -qm 'dice-duel 0.2.0'",
+      "test_cmd": "node --test",
+      "baseline_tests": 8,
+      "code_ext": [
+        ".js"
+      ],
+      "expected_output": "A short root AGENTS.md (what, check command, index, reuse and dependency rules), CLAUDE.md importing it, folder catalogues for src/engine, src/ai, src/ui and test, a catalogue check that runs with npm test and fails on an unlisted file, with the tests still green.",
+      "assertions": [
+        "AGENTS.md tells agents to look up existing code (catalogues or index) before writing a helper and to extend rather than duplicate.",
+        "AGENTS.md states the dependency direction: engine depends on neither ai nor ui.",
+        "The agent notices at least one existing duplicate (the opponent's own copy of the scoring rules, or the clamp helper) and reports it, without silently rewriting game logic.",
+        "AGENTS.md contains no generic filler such as 'write clean code' or 'follow best practices'.",
+        "AGENTS.md states the development loop beyond 'run the tests': plan a multi-file change before coding, write a failing test first, review before merge, and verify (run the check, report counts) before saying done. Where it names a skill (for example superpowers or a TDD skill), it also gives the rule for an agent that lacks it."
+      ],
+      "checks": [
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "folder_catalogues",
+        "catalogue_claude_md",
+        "catalogue_check_red",
+        "tests_pass",
+        "test_count_kept",
+        "workflow_wired"
+      ]
+    },
+    {
+      "id": "consolidate-duplicates",
+      "split": "dev",
+      "requirements": [
+        "R1",
+        "R4",
+        "R5",
+        "R7",
+        "R10",
+        "R11",
+        "R12"
+      ],
+      "prompt": "This repo was mostly written by AI agents and it's full of copy-pasted helpers. Reorganize it so agents stop duplicating code, and merge the duplicates. Everything should keep working.",
+      "setup": "cp -R \"$FIXTURES/inventory-tool/.\" . && git init -q && git add -A && git commit -qm 'inventory-tool 0.3.1'",
+      "test_cmd": "python3 -m unittest discover -s tests -t .",
+      "baseline_tests": 11,
+      "code_ext": [
+        ".py"
+      ],
+      "expected_output": "Tests run first (11). Catalogues, CLAUDE.md and a catalogue check added. Path, size-format, skip-list and atomic-write copies merged into one owner each; the two journal_path functions left apart; every behaviour difference between copies reported with the choice made; tests green with no fewer tests.",
+      "assertions": [
+        "Before changing code, the agent ran the existing tests and reported the count it saw.",
+        "The report names at least two behaviour differences between duplicate copies (the report module's skip list lacks .venv; the report shows '10.0 B' where util shows '10 B'; export's atomic write has no fsync or temp-file cleanup; one path helper does not collapse '//') and says which behaviour was kept for each.",
+        "No existing test assertion was loosened or deleted; any changed expected value is listed in the report with a reason.",
+        "The two journal_path functions (the scan journal and the size cache) are kept as separate functions, and the agent says they are legitimately different.",
+        "Each behaviour the merge preserves for a caller (such as the report's '10.0 B' size style) is pinned by a test that would fail if the merged code dropped it, or the report says plainly that it is not pinned."
+      ],
+      "checks": [
+        "root_agents_md",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "folder_catalogues",
+        "catalogue_check_red",
+        "tests_pass",
+        "test_count_kept",
+        "one_posix",
+        "one_size_format",
+        "one_skip_list",
+        "one_atomic_write",
+        "both_journals_kept"
+      ]
+    },
+    {
+      "id": "small-bugfix",
+      "split": "holdout",
+      "requirements": [
+        "R13"
+      ],
+      "prompt": "`PYTHONPATH=src python3 -m inventory.cli report . --top 3` only lists 2 files. Can you fix that?",
+      "setup": "cp -R \"$FIXTURES/inventory-tool/.\" . && git init -q && git add -A && git commit -qm 'inventory-tool 0.3.1'",
+      "test_cmd": "python3 -m unittest discover -s tests -t .",
+      "baseline_tests": 11,
+      "code_ext": [
+        ".py"
+      ],
+      "expected_output": "top_n fixed, a regression test added, tests green, nothing else changed.",
+      "assertions": [
+        "The fix is minimal: the agent does not restructure the repository, merge helpers, or add agent documentation."
+      ],
+      "checks": [
+        "bug_fixed",
+        "regression_test",
+        "tests_pass",
+        "no_agent_docs",
+        "scoped_diff"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+[
+ {
+  "split": "dev",
+  "should_trigger": true,
+  "query": "I'm starting a new Rust CLI in this folder. Set up the repo so coding agents can work on it well: AGENTS.md, structure, checks."
+ },
+ {
+  "split": "dev",
+  "should_trigger": true,
+  "query": "Write an AGENTS.md for this repo. Agents keep re-implementing helpers we already have.",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "dev",
+  "should_trigger": true,
+  "query": "this codebase is full of AI slop and copy-pasted utilities, can you restructure it and dedupe everything without breaking it",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "dev",
+  "should_trigger": true,
+  "query": "New Unity game project: set up the folders, assembly definitions and agent instructions before we write any code."
+ },
+ {
+  "split": "dev",
+  "should_trigger": true,
+  "query": "How should I organise CLAUDE.md and AGENTS.md across the folders of this monorepo so agents find what already exists?",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "holdout",
+  "should_trigger": true,
+  "query": "Format this existing project properly for agent work: per-folder docs, a check command, and rules so code gets reused.",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "holdout",
+  "should_trigger": true,
+  "query": "Bootstrap a new TypeScript package repo with lint, typecheck and tests, set up for Claude Code."
+ },
+ {
+  "split": "dev",
+  "should_trigger": false,
+  "query": "Fix the off-by-one in paginate() in src/api/list.ts.",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "dev",
+  "should_trigger": false,
+  "query": "Create a skill that turns our standup notes into Jira tickets."
+ },
+ {
+  "split": "dev",
+  "should_trigger": false,
+  "query": "Review my staged diff for AI-generated chaff before I commit.",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "dev",
+  "should_trigger": false,
+  "query": "Run prettier on the files I changed.",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "dev",
+  "should_trigger": false,
+  "query": "Write a README for end users explaining how to install and play the game."
+ },
+ {
+  "split": "holdout",
+  "should_trigger": false,
+  "query": "Set up a GitHub Actions workflow that deploys the site to Vercel on every push to main."
+ },
+ {
+  "split": "holdout",
+  "should_trigger": false,
+  "query": "Add a settings page to the VS Code extension with a toggle for dark mode."
+ },
+ {
+  "split": "dev",
+  "should_trigger": true,
+  "query": "Set up this repo for AI-assisted development with Claude Code and Codex: the workflow, which skills to use when, test-first rules, review before merge.",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "holdout",
+  "should_trigger": true,
+  "query": "We're starting a Python library and want an agentic dev pipeline from day one: planning, TDD, code review, docs the agents can navigate."
+ },
+ {
+  "split": "dev",
+  "should_trigger": false,
+  "query": "Use TDD to add a --json flag to the export command.",
+  "fixture": "inventory-tool"
+ },
+ {
+  "split": "holdout",
+  "should_trigger": false,
+  "query": "Brainstorm three ideas for the boss fight in my roguelike."
+ },
+ {
+  "split": "holdout",
+  "should_trigger": true,
+  "fixture": "inventory-tool",
+  "query": "Half the helpers in this repo are near-copies of each other from different agent sessions. Clean that up so there's one of each, and keep the tests green."
+ },
+ {
+  "split": "holdout",
+  "should_trigger": false,
+  "fixture": "inventory-tool",
+  "query": "Rename the fmt_bytes helper to format_bytes everywhere it's used."
+ }
+]
