@@ -40,7 +40,7 @@ SUPERPOWERS = ["brainstorming", "test-driven-development", "writing-skills", "re
 def tree_sha(path):
     h = hashlib.sha256()
     for p in sorted(Path(path).rglob("*")):
-        if p.is_file():
+        if p.is_file() and "__pycache__" not in p.parts:  # the same hash as run.py's content_hash
             h.update(p.relative_to(path).as_posix().encode())
             h.update(p.read_bytes().replace(b"\r\n", b"\n"))
     return h.hexdigest()
