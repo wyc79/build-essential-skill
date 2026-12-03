@@ -47,7 +47,7 @@ The `inventory-tool` fixture contains:
 # Arms: A = without_skill, C = with_skill. Fresh `claude -p --setting-sources project` per trial,
 # in a temp workspace outside this repo; the only difference is .claude/skills/build-essential/.
 python3 evals/run.py --condition without_skill with_skill --iteration standard-1 --runs 3 --budget 3   --timeout 2400 --parallel 3 [--evals <ids>] [--prepend-path <dir with python3, pip and godot>]
-GRADER_VENV=<venv with pytest, ruff, mypy> python3 evals/grade.py --iteration standard-1
+GRADER_VENV=<venv with pytest, hypothesis, ruff, mypy> python3 evals/grade.py --iteration standard-1
 python3 evals/triggers.py --runner p --runs 3 --budget 0.3 [--competitors]
 python3 evals/prep_judge.py evals/runs/standard-1 <judge-dir>/run-N <key-file> <case ids> --run N [--swap <ids>]
 python3 evals/judge.py <judge-dir>/run-N            # then: --check-paths
@@ -62,7 +62,9 @@ python3 -m unittest discover -s tests               # unit tests for the skill's
   interpreter and engine, for bash and for cmd. The Standard runs used a scratch Python 3.12
   marked externally managed (PEP 668): as with a Homebrew or Debian Python, pip refuses a
   global install, so each agent makes its own `.venv` and parallel trials share no packages.
-  The grader venv needs a `python3.exe` beside its `python.exe` (a copy works).
+  The grader venv needs a `python3.exe` beside its `python.exe` (a copy works). It stands in
+  for a project venv that no longer works once copied out, so it also needs the test libraries
+  the projects use: `hypothesis` as well as `pytest`.
 - `grade.py` runs the deterministic checks per run and writes `checks.json`.
   - The strictest check is `catalogue_check_red`. It copies the finished workspace, adds an
     unlisted file, and requires the project's own check command to go from passing to failing.

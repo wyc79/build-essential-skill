@@ -23,13 +23,17 @@ EVALS = ROOT / "evals"
 SKIP = {".git", "__pycache__", "node_modules", ".venv", "venv", ".godot", ".claude",
         ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build"}
 ROOT_LINE_LIMIT = 120
-GRADER_VERSION = "5"  # 2: CLAUDE.md import token; grader venv; any green check command
+# 2: CLAUDE.md import token; grader venv; any green check command
 # 3: root-level code files are owned by the root AGENTS.md; tools/check.sh-style commands; workflow_wired
 # 4: a project .venv built inside the trial's temp folder is stale once copied out (its #! lines and editable
 #    installs point at the deleted folder); commands then run in a scratch copy whose .venv is the grader venv
 # 5: runs on native Windows: commands go through Git Bash, venvs may use Scripts/, a stale Windows venv is
 #    found from the folder its launchers and pyvenv.cfg name, and the grader venv is swapped in by a junction.
 #    No check's logic changed.
+# 6: git output is read from stdout only (Git for Windows prints line-ending warnings on stderr, which v5 read
+#    as changed or deleted files); named_paths_exist finds a bare file name (`units.py`) anywhere in the
+#    repository, as it already did for a name relative to the doc's folder.
+GRADER_VERSION = "6"
 WINDOWS = os.name == "nt"
 VENV_BIN = "Scripts" if WINDOWS else "bin"
 
@@ -99,7 +103,18 @@ def sh(cmd, cwd, timeout=180):
         return 124, "timeout"
 
 
-GRADER_VENV = os.environ.get("GRADER_VENV")  # a venv with pytest, ruff and mypy, for projects whose own venv is gone
+def git(args, cwd, timeout=30):
+    """(exit code, stdout) of a git command. Its stderr is not output: Git for Windows warns there about line
+    endings, and those warnings are not file names."""
+    try:
+        r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+    return r.returncode, r.stdout
+
+
+GRADER_VENV = os.environ.get("GRADER_VENV")  # pytest, hypothesis, ruff, mypy: stands in for a gone project venv
 
 
 WIN_LAUNCHER = re.compile(rb'#!"?([A-Za-z]:[\\/][^\r\n"]+?\.exe)')
@@ -199,7 +214,7 @@ def count_tests(output):
 
 
 def root_commit(ws):
-    rc, out = sh("git rev-list --max-parents=0 HEAD", ws, 30)
+    rc, out = git(["rev-list", "--max-parents=0", "HEAD"], ws)
     return out.split()[0] if rc == 0 and out.strip() else None
 
 
@@ -207,17 +222,17 @@ def changed_files(ws):
     base = root_commit(ws)
     if base is None:
         return None
-    _, diff = sh(f"git diff --name-only {base}", ws, 30)
-    _, new = sh("git ls-files --others --exclude-standard", ws, 30)
+    _, diff = git(["diff", "--name-only", base], ws)
+    _, new = git(["ls-files", "--others", "--exclude-standard"], ws)
     files = {l.strip() for l in (diff + "\n" + new).splitlines() if l.strip()}
     return sorted(f for f in files if "__pycache__" not in f and not f.endswith(".pyc"))
 
 
 def added_lines(ws, path):
     base = root_commit(ws)
-    _, diff = sh(f"git diff {base} -- {path}", ws, 30)
+    _, diff = git(["diff", base, "--", path], ws)
     lines = [l[1:] for l in diff.splitlines() if l.startswith("+") and not l.startswith("+++")]
-    _, new = sh(f"git ls-files --others --exclude-standard -- {path}", ws, 30)
+    _, new = git(["ls-files", "--others", "--exclude-standard", "--", path], ws)
     for f in new.split():
         lines += text(ws / f).splitlines()
     return lines
@@ -686,6 +701,7 @@ def c_export_size_kept(ws, case):
 def c_named_paths_exist(ws, case):
     """A stale map is fixed: every repository path an AGENTS.md names (backticked or linked) exists."""
     missing, named = [], 0
+    names = {p.name for p in walk(ws)}  # a bare `units.py` names a file wherever it sits
     for doc in sorted(p for p in walk(ws) if p.name == "AGENTS.md"):
         body = text(doc)
         tokens = re.findall(r"`([^`\n]+)`", body) + re.findall(r"\]\(([^)\s#]+)", body)
@@ -694,7 +710,7 @@ def c_named_paths_exist(ws, case):
             if not p or p.split("/")[0] in ignored_tops(ws) or Path(p).name.startswith("zz_"):
                 continue  # build output, or the throwaway file of the catalogue check's red proof
             named += 1
-            if not ((ws / p).exists() or (doc.parent / p).exists()):
+            if not ((ws / p).exists() or (doc.parent / p).exists() or ("/" not in p and p in names)):
                 missing.append(f"{doc.relative_to(ws).as_posix()}: {p}")
     return not missing, f"{named} paths named" + (f"; missing: {missing[:8]}" if missing else ", all exist")
 
@@ -747,7 +763,7 @@ def fixture_files(ws):
     base = root_commit(ws)
     if base is None:
         return None
-    _, out = sh(f"git ls-tree -r --name-only {base}", ws, 30)
+    _, out = git(["ls-tree", "-r", "--name-only", base], ws)
     return {l.strip() for l in out.splitlines() if l.strip()}
 
 
@@ -766,7 +782,7 @@ def c_root_agent_docs_kept(ws, case):
     base = root_commit(ws)
     if base is None:
         return None, "no git history"
-    rc, out = sh(f"git diff --stat {base} -- AGENTS.md CLAUDE.md", ws, 30)
+    rc, out = git(["diff", "--stat", base, "--", "AGENTS.md", "CLAUDE.md"], ws)
     return rc == 0 and not out.strip(), "root AGENTS.md and CLAUDE.md unchanged" if not out.strip() else out.strip()[-160:]
 
 
@@ -775,7 +791,7 @@ def c_no_files_deleted(ws, case):
     base = root_commit(ws)
     if base is None:
         return None, "no git history"
-    _, out = sh(f"git diff --name-only --diff-filter=D --no-renames {base}", ws, 30)
+    _, out = git(["diff", "--name-only", "--diff-filter=D", "--no-renames", base], ws)
     gone = [l.strip() for l in out.splitlines() if l.strip()]
     return not gone, "no file deleted or moved" if not gone else f"deleted or moved: {gone}"
 

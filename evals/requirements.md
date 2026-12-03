@@ -141,6 +141,22 @@ the gate.
   - **Grader v5** runs on native Windows (where these runs are made); it changes no check's
     logic. Rounds 1–4 ran elsewhere, and their raw runs are not available, so nothing is
     reused and every Standard run is fresh.
+- **2026-12-02, grader v6 (flaky grader), after `standard-1` was first graded:** three
+  grader faults made checks fail in both arms for reasons outside the runs. Fixed in one
+  commit, then both arms re-graded:
+  - Git for Windows writes line-ending warnings to stderr, and v5 read them as git's output.
+    `no_files_deleted` and `root_agent_docs_kept` listed the warning as a deleted or changed
+    file (both arms of `feature-near-miss`, every run; `git diff` itself was empty). Git's
+    output is now read from stdout only, which also covers `changed_files` and `added_lines`.
+  - `named_paths_exist` resolved a name only from the root or the doc's folder, so a bare
+    `units.py` (in `src/recipebox/`) counted as missing. A bare file name now counts when a
+    file of that name exists in the repository. A path with a folder in it is still
+    resolved exactly, and a bare folder name that exists nowhere is still missing.
+  - The grader venv, which replaces a project's venv once that venv no longer works,
+    lacked `hypothesis`, so one `new-python-package` run's tests could not be collected.
+    Its own venv had `hypothesis`, which its `pyproject.toml` declares. The grader venv
+    now has it.
+  No assertion, criterion or check's intent changed.
 
 ## Non-goals
 
