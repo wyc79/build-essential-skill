@@ -69,7 +69,8 @@ SYSTEM_NOTE = (
     "`claude` CLI processes are disabled in this environment; use subagents if you need "
     "a separate agent context."
 )
-RUNNER_VERSION = "2"  # bump when the claude command line or the workspace preparation changes
+RUNNER_VERSION = "3"  # bump when the claude command line or the workspace preparation changes
+# 3: the fingerprint records the platform; on Windows, setup gets $FIXTURES as a forward-slash path for Git Bash
 
 
 def sha(obj):
@@ -99,7 +100,7 @@ def fingerprint(case, skill_sha256, model, runtime, budget):
     return {"case": {k: case.get(k) for k in ("prompt", "setup", "files")},
             "fixtures": {d: tree_hash(EVALS / "files" / d) for d in fixture_dirs(case.get("setup"))},
             "skill_sha256": skill_sha256, "model": model, "runtime": runtime, "budget_usd": budget,
-            "runner": RUNNER_VERSION, "system_note": SYSTEM_NOTE}
+            "runner": RUNNER_VERSION, "system_note": SYSTEM_NOTE, "platform": sys.platform}
 
 
 def match_key(fp, across_runtime=False):
@@ -202,7 +203,7 @@ def run_trial(case, condition, run_no, args, out_root, planned_fp):
     ws = Path(tempfile.mkdtemp(prefix="skill-eval-"))
     env = child_env(args.prepend_path)
     if case.get("setup"):
-        setup_env = dict(env, FIXTURES=str(EVALS / "files"), GIT_AUTHOR_NAME="Eval Fixture",
+        setup_env = dict(env, FIXTURES=(EVALS / "files").as_posix(), GIT_AUTHOR_NAME="Eval Fixture",
                          GIT_AUTHOR_EMAIL="fixture@example.invalid", GIT_COMMITTER_NAME="Eval Fixture",
                          GIT_COMMITTER_EMAIL="fixture@example.invalid")
         subprocess.run([find_bash(), "-c", case["setup"]], cwd=ws, env=setup_env, check=True)

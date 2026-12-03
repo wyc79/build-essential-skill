@@ -23,10 +23,24 @@ EVALS = ROOT / "evals"
 SKIP = {".git", "__pycache__", "node_modules", ".venv", "venv", ".godot", ".claude",
         ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build"}
 ROOT_LINE_LIMIT = 120
-GRADER_VERSION = "4"  # 2: CLAUDE.md import token; grader venv; any green check command
+GRADER_VERSION = "5"  # 2: CLAUDE.md import token; grader venv; any green check command
 # 3: root-level code files are owned by the root AGENTS.md; tools/check.sh-style commands; workflow_wired
 # 4: a project .venv built inside the trial's temp folder is stale once copied out (its #! lines and editable
 #    installs point at the deleted folder); commands then run in a scratch copy whose .venv is the grader venv
+# 5: runs on native Windows: commands go through Git Bash, venvs may use Scripts/, a stale Windows venv is
+#    found from the folder its launchers and pyvenv.cfg name, and the grader venv is swapped in by a junction.
+#    No check's logic changed.
+WINDOWS = os.name == "nt"
+VENV_BIN = "Scripts" if WINDOWS else "bin"
+
+
+def find_bash():
+    """The commands below are POSIX shell. On Windows that is Git Bash, not the WSL bash in System32."""
+    git_bash = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "bin" / "bash.exe"
+    return str(git_bash) if WINDOWS and git_bash.exists() else shutil.which("bash")
+
+
+BASH = find_bash()
 
 
 def walk(ws):
@@ -63,16 +77,23 @@ def code_files(ws, exts):
     return sorted(p for p in walk(ws) if p.suffix in exts)
 
 
+def is_link(p):
+    return p.is_symlink() or (hasattr(p, "is_junction") and p.is_junction())
+
+
 def sh(cmd, cwd, timeout=180):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     venv = Path(cwd) / ".venv"
-    if GRADER_VENV and (not venv.exists() or venv.is_symlink()):
-        env["PATH"] = str(Path(GRADER_VENV) / "bin") + os.pathsep + env.get("PATH", "")
+    if GRADER_VENV and (not venv.exists() or is_link(venv)):
+        env["PATH"] = str(Path(GRADER_VENV) / VENV_BIN) + os.pathsep + env.get("PATH", "")
         if (Path(cwd) / "src").is_dir():
             env["PYTHONPATH"] = str(Path(cwd) / "src")
+    elif GRADER_VENV and WINDOWS:  # Windows has no system python3; the grader venv stands in for it
+        env["PATH"] = str(Path(GRADER_VENV) / VENV_BIN) + os.pathsep + env.get("PATH", "")
     try:
-        r = subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True, timeout=timeout, env=env)
+        r = subprocess.run([BASH, "-c", cmd] if WINDOWS else cmd, cwd=cwd, shell=not WINDOWS, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
         return r.returncode, r.stdout + r.stderr
     except subprocess.TimeoutExpired:
         return 124, "timeout"
@@ -81,11 +102,23 @@ def sh(cmd, cwd, timeout=180):
 GRADER_VENV = os.environ.get("GRADER_VENV")  # a venv with pytest, ruff and mypy, for projects whose own venv is gone
 
 
+WIN_LAUNCHER = re.compile(rb'#!"?([A-Za-z]:[\\/][^\r\n"]+?\.exe)')
+
+
 def stale_venv(ws):
     """True when the project's .venv scripts point at an interpreter that no longer exists."""
     venv = ws / ".venv"
-    if not venv.is_dir() or venv.is_symlink():
+    if not venv.is_dir() or is_link(venv):
         return False
+    m = re.search(r"^command\s*=.*\s-m\s+venv\s+(.+?)\s*$", text(venv / "pyvenv.cfg"), re.M)
+    if m and not Path(m.group(1).strip('"')).exists():  # created in a folder that is gone (Python 3.11+ records it)
+        return True
+    for exe in sorted((venv / "Scripts").glob("*.exe")):  # Windows console-script launchers embed their python
+        if exe.name.lower().startswith("python"):
+            continue
+        hit = WIN_LAUNCHER.search(exe.read_bytes())
+        if hit:
+            return not Path(hit.group(1).decode("utf-8", "replace")).exists()
     for script in sorted((venv / "bin").glob("*")):
         try:
             first = script.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0]
@@ -102,16 +135,27 @@ def scratch_copy(ws):
     copy = tmp / "ws"
     stale = stale_venv(ws) and GRADER_VENV
     shutil.copytree(ws, copy, symlinks=True, ignore=shutil.ignore_patterns(".venv") if stale else None)
-    if stale:
+    if stale and WINDOWS:  # a junction needs no symlink privilege
+        import _winapi
+        _winapi.CreateJunction(str(Path(GRADER_VENV).resolve()), str(copy / ".venv"))
+    elif stale:
         (copy / ".venv").symlink_to(Path(GRADER_VENV).resolve())
     return tmp, copy
 
 
+def drop_scratch(tmp):
+    """Remove a scratch copy. Unlink the .venv link first, so the grader venv behind it is never touched."""
+    venv = tmp / "ws" / ".venv"
+    if is_link(venv):
+        os.rmdir(venv) if WINDOWS else venv.unlink()
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 def python_for(ws):
-    venv = ws / ".venv" / "bin" / "python"
-    if venv.exists():
-        return str(venv)
-    return str(Path(GRADER_VENV) / "bin" / "python") if GRADER_VENV else "python3"
+    for venv in (ws / ".venv" / "bin" / "python", ws / ".venv" / "Scripts" / "python.exe"):
+        if venv.exists():
+            return venv.as_posix()
+    return (Path(GRADER_VENV) / VENV_BIN / "python").as_posix() if GRADER_VENV else "python3"
 
 
 def test_commands(ws, case):
@@ -259,10 +303,10 @@ def c_catalogue_check_red(ws, case):
         new.write_text(body, encoding="utf-8")
         sh(f"git add -- '{new.relative_to(copy).as_posix()}'", copy, 30)
         after, out = sh(cmd, copy)
-        shutil.rmtree(tmp, ignore_errors=True)
+        drop_scratch(tmp)
         tried.append(f"`{cmd}`: {before} -> {after}")
         if before == 0 and after != 0:
-            return True, f"`{cmd}` passes, then fails with an unlisted file in {target_dir}/"
+            return True, f"`{cmd}` passes, then fails with an unlisted file in {target_dir.as_posix()}/"
     return False, "no command went green -> red: " + "; ".join(tried)
 
 
@@ -282,7 +326,7 @@ def c_tests_pass(ws, case):
         return False, "; ".join(tried)
     finally:
         if tmp:
-            shutil.rmtree(tmp, ignore_errors=True)
+            drop_scratch(tmp)
 
 
 def c_test_count_kept(ws, case):
@@ -299,7 +343,7 @@ def c_test_count_kept(ws, case):
 
 
 def c_one_posix(ws, case):
-    hits = [f"{p.relative_to(ws)}" for p in src_py(ws)
+    hits = [p.relative_to(ws).as_posix() for p in src_py(ws)
             for l in text(p).splitlines() if re.search(r"""replace\(\s*["']\\\\["']\s*,\s*["']/["']\s*\)""", l)]
     return len(hits) <= 1, f"{len(hits)} backslash-to-slash replacements: {hits}"
 
