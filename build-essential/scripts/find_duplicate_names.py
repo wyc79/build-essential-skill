@@ -22,11 +22,12 @@ Usage: python3 find_duplicate_names.py [paths ...] [--allow FILE] [--context N] 
 Exit 1 with --strict when an unallowed duplicate name exists (for CI); otherwise exit 0.
 """
 import argparse
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vcs_files  # noqa: E402  (lists files the way the project's version control does)
 
 PATTERNS = {
     "py": [r"^\s*(?:async\s+)?def\s+(\w+)\s*\(", r"^\s*class\s+(\w+)\b"],
@@ -58,8 +59,9 @@ SKIP_NAMES = {
     "_draw", "_notification", "new", "default", "fmt", "from", "drop", "clone", "run", "get", "set",
     "if", "for", "while", "switch", "catch", "return",
 }
-SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", "out", "target",
-             "vendor", "third_party", "external", ".godot", "Library", "Temp", "obj", "bin", ".next", "coverage"}
+SKIP_DIRS = {"node_modules", ".venv", "venv", "__pycache__", "dist", "build", "out", "target", "vendor",
+             "third_party", "external", ".godot", "Library", "Temp", "obj", "bin", ".next", "coverage",
+             "Intermediate", "Saved", "DerivedDataCache"} | vcs_files.VCS_DIRS
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec|specs)(/|$)|(^|/)test_[^/]*$|_test\.\w+$|\.(test|spec)\.\w+$", re.I)
 COMPILED = {lang: [re.compile(p) for p in pats] for lang, pats in PATTERNS.items()}
 
@@ -71,17 +73,8 @@ def list_files(paths):
         if base.is_file():
             out.append(base)
             continue
-        try:
-            names = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                                   cwd=base, capture_output=True, check=True).stdout.decode("utf-8", "replace")
-            found = [base / n for n in names.split("\0") if n]
-        except (OSError, subprocess.CalledProcessError):
-            found = []
-            for dirpath, dirnames, filenames in os.walk(base):
-                dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-                found += [Path(dirpath) / f for f in filenames]
         # Only folders inside the tree are skipped: the tree itself may sit under build/, out/ or Temp/.
-        out += [p for p in found if not set(p.relative_to(base).parts) & SKIP_DIRS]
+        out += [base / p for p in vcs_files.list_files(base, SKIP_DIRS)]
     return [p for p in out if p.suffix in EXT and p.is_file()]
 
 

@@ -2,9 +2,9 @@
 name: build-essential
 description: Sets up a new or existing repository so coding agents reuse what exists instead of rebuilding it. Use before de-duplicating, restructuring or "formatting" a codebase full of AI slop or copy-pasted helpers, even when it looks simple, because merging copies changes behaviour unless each difference is found and pinned by a test first. Also use when starting a package, library, CLI, app or game repository; when preparing a repository for agent-assisted development with Claude Code, Codex or other coding agents; or when writing AGENTS.md or CLAUDE.md. Not for a single fix or feature, a test-first feature, brainstorming, writing skills, reviewing a diff, end-user READMEs or deployment.
 license: MIT
-compatibility: Any Agent Skills runtime and any language. Scripts need Python 3.9+; git is used when present.
+compatibility: Any Agent Skills runtime, any language and any version control. Scripts need Python 3.9+ (scripts/with_python.sh finds one); git is used only where the project uses it.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # build-essential
@@ -23,13 +23,16 @@ what must happen; read the linked reference when you reach the step.
 
 ## Rules for every step
 
+- **Version control.** Find the project's tool first, looking from the folder up to the
+  filesystem root, and use its own verbs ([version-control.md](references/version-control.md)).
+  Never assume git, create a repository, or fall back to another tool.
 - **Installs.** Install nothing globally without asking. Project-local installs (a venv,
   devDependencies) are fine.
 - **Changes that need the user's go-ahead in an existing repository:**
   - moving or renaming files;
   - changing behaviour users can see;
   - adding a dependency or team settings.
-- **Never push or publish unasked.**
+- **Never share (push, submit, check in) or publish unasked.**
 - **Numbers.** Report only what you measured, and say what you did not run.
 - **Test data is invented.** Never copy real user content, names or paths into tests.
 
@@ -43,12 +46,15 @@ what must happen; read the linked reference when you reach the step.
 - **One check command** runs types, lint, format, unit tests and the catalogue check.
 - **One real-test command** builds what ships and runs it the way a user would.
   Create what it runs now (a smoke scene, a CLI call, a tiny example) and run it once; a command
-  for something that does not exist yet does not count.
+  for something that does not exist yet does not count. The exception: an engine that plays only
+  in its open editor (UEFN). There, write the play test's steps and the log lines that show a
+  pass, and report it as not run ([games.md](references/games.md)).
 
 **N2. Root `AGENTS.md` and `CLAUDE.md`** ([agents-md.md](references/agents-md.md))
 
-- Use the template there, at most 120 lines: the catalogue index, the dependency direction, the
-  reuse gate, the test rules, the workflow (N5) and the hard rules.
+- Use the template there, at most 120 lines: the revision-control section, the catalogue
+  index, the dependency direction, the reuse gate, the test rules, the workflow (N5) and the
+  hard rules.
 - `CLAUDE.md` is the line `@AGENTS.md`. A markdown link does not load the file.
 
 **N3. A catalogue in every code folder** ([agents-md.md](references/agents-md.md))
@@ -59,9 +65,14 @@ what must happen; read the linked reference when you reach the step.
 
 **N4. Wire the catalogue check, and see it go red.**
 
-1. Copy [scripts/check_catalogues.py](scripts/check_catalogues.py) into `tools/`, catalogue
-   `tools/` like any folder, and call the script from the check command.
-2. Add an unlisted file and run the check. It must fail. Then remove the file.
+1. Copy [scripts/check_catalogues.py](scripts/check_catalogues.py) and
+   [scripts/vcs_files.py](scripts/vcs_files.py) into `tools/`, catalogue `tools/` like any
+   folder, and call the script from the check command.
+2. Run it with `--list-ext`. Add `--ext` for each code extension the project uses that is
+   missing.
+3. Add an unlisted file and run the check. It must fail. Then, once per code extension, put
+   one file of it in a new folder `zz_probe/` and run the check: it must fail on `zz_probe/`.
+   Remove what you added.
 
 **N5. Wire the workflow** ([workflow.md](references/workflow.md))
 
@@ -123,7 +134,7 @@ settings are proposed in the report instead of written.
 - **Default: preserve.** One owner implements the job. A caller's differing behaviour becomes a
   parameter, and the characterization test keeps it. The parameter carries the caller's policy
   (a flag or a limit), never a copy of data the owner already holds (a list, table or pattern).
-- **A clear bug** is fixed in its own commit, with a test seen failing first, and listed as a
+- **A clear bug** is fixed in its own change, with a test seen failing first, and listed as a
   behaviour change.
 - **A user-visible change** waits for the user, with your recommendation. Applying it and
   flagging it in the report is not waiting: keep the old output behind a parameter until the
@@ -136,7 +147,7 @@ has a row.
 ([consolidate.md](references/consolidate.md)).
 
 - Delete the copies.
-- Update the catalogues in the same commit.
+- Update the catalogues in the same change.
 - Keep a legitimately different near-duplicate, and record why in its catalogue.
 
 **E7. Run the full checks** after each package ([testing.md](references/testing.md)).
@@ -151,6 +162,7 @@ has a row.
 
 ```text
 Mode: new | existing
+Version control: <tool> at <root> (<marker>); command <on PATH | at <path> | missing | not run: editor open>; LFS <patterns | none>; proposed <tool or LFS patterns | nothing>
 Checks: `<command>` before <n> tests (<s>s) -> after <m> tests (<s>s); real test: <command or "none yet">
 Catalogue check: red on an unlisted file (<how>), green now; <k> catalogues; root AGENTS.md <lines> lines
 Workflow: <stage -> skill, or "rule only">; team settings <written | proposed | none>

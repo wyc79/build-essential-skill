@@ -1,12 +1,12 @@
-# Games: Unity and Godot
+# Games: Unity, Godot and Unreal (UEFN)
 
-**Input:** a game repository, new or existing. **Output:**
+**Input:** a game project, new or existing. **Output:**
 
 - the engine's hard rules, written into the root `AGENTS.md` under "Never without asking";
 - a skeleton in which the game rules are testable without the engine;
-- a headless smoke test.
+- a headless smoke test, or, where the engine plays only in its editor, a written play test.
 
-## Shape that works for both engines
+## Shape that works in any engine
 
 - **Pure rules** live in their own folder and import no engine scene or UI types: cards,
   combat, map generation, scoring, save data. They are unit-tested headless.
@@ -63,7 +63,7 @@
 
 **Hard rules for `AGENTS.md`:**
 
-- `.godot/` is ignored by git.
+- `.godot/` is generated: keep it out of version control.
 - Commit `*.import` and `*.uid` files. Since 4.4, a `.uid` sits beside each script and shader:
   move or rename it together with its file.
 - `.tscn` and `.tres` are text, but they refer to other files by uid and path. Move or rename
@@ -93,3 +93,51 @@
   catalogue check.
 
 **Catalogues:** the catalogue check skips `.uid`, `.import` and `.godot/`.
+
+## Unreal Editor for Fortnite (UEFN)
+
+Checked 2026-12-06 against Epic's docs, except where marked *seen in practice*: what a real UEFN
+project (FNTI) showed and the docs do not state.
+
+**Version control:** Lore (formerly Unreal Revision Control) keeps `.lore/` in the project
+folder, above `Content/`, where users point. Use it as [version-control.md](version-control.md)
+says. Never add git beside it: "Do not enable multiple version control methods outside of
+Lore."
+
+**Hard rules for `AGENTS.md`:**
+
+- **Engine-owned files.** `.umap` and `.uasset` files, and the one-file-per-actor folders
+  `__ExternalActors__/` and `__ExternalObjects__/`, belong to the editor. Never edit, move,
+  rename or delete them outside it. Epic saves actor data "in external files", and says "content
+  and Actor files should be submitted to source control from within the Editor". The two folder
+  names are *seen in practice*.
+- **Renames break the level's bindings.** Renaming, moving or deleting a Verse class that a
+  device uses turns the device into a placeholder: "It blocks saving", and "Values of other
+  properties are lost when you save". Renaming an `@editable` field or a Verse folder broke
+  bindings too (*seen in practice*). Propose such renames; never make them unasked.
+- **Verse compiles only in the open editor**, from the Verse menu ("Build Verse Code"). One
+  editor build at a time: parallel agents take turns, and the owner says who builds.
+- **Check each API against the installed digests.** A digest is "an automatically-generated
+  listing of all public symbols", and "you can read a digest file to see what API and
+  functionality is in an associated module". Read the installed version's digest, not memory or
+  web examples, and name it in the report. Where the digest files sit is not in the docs: find
+  them in the UEFN install, or ask.
+- **Keep a text record of the wiring.** Which device is in the level, the Verse class it runs,
+  and each `@editable` value all live in binary files that no diff shows. Write the bindings in
+  a markdown file the catalogue lists (FNTI kept one per milestone), with what the owner read
+  back from the editor after setting them, so a review can check them. Update it in the same
+  change as the Verse code that relies on them.
+
+**Checks:**
+
+- **The check an agent can run** is the catalogue check, plus any test that needs no editor.
+  Give `tools/check.sh` a mode for a closed or busy editor (FNTI called it
+  `--catalogues-only`): it runs everything but the Verse build and prints that the build was
+  not run.
+- **The real test is a written play test**, the exception to N1: the steps a person follows in
+  the editor (Launch Session), and the log lines that show a pass. Put it in the test
+  catalogue. A person runs it; the report says it was not run.
+- **The catalogue check** counts `.verse` as code, and skips `.uasset`, `.umap`,
+  `__ExternalActors__/`, `__ExternalObjects__/` and Unreal's generated folders:
+  `Intermediate/` and `Saved/` ("can be deleted and rebuilt"), and `DerivedDataCache/`
+  ("disposable").

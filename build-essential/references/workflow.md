@@ -34,26 +34,31 @@ dead pointer.
 |---|---|---|---|
 | Shape | New feature, or an unclear ask | `superpowers:brainstorming`, `mattpocock-skills:grilling` | Ask until the goal, inputs, outputs and done-check are written down |
 | Plan | A change across modules, or more than an hour of work | `superpowers:writing-plans`, then `superpowers:executing-plans` | The plan goes in a file (tasks, each with its files, test and done-check). A planning session changes no code. |
-| Isolate | Parallel work, or a dirty tree | `superpowers:using-git-worktrees` | `git worktree add ../<repo>-<task> -b <task>` |
+| Isolate | Parallel work, or a dirty tree | `superpowers:using-git-worktrees`, under git only | The tool's own isolate verb ([version-control.md](version-control.md)). Without one, each agent owns the files its brief names, and a shared file goes to one task at a time. |
 | Build | Every change to behaviour | `superpowers:test-driven-development` or `mattpocock-skills:tdd` | A failing test first, then the least code that passes it, then refactor with the check green |
 | Keep it small | Every change | `andrej-karpathy-skills:karpathy-guidelines` | State assumptions. Make the smallest change that does the task, with no speculative abstraction and no drive-by edits. |
 | Debug | A failing test or a bug report | `superpowers:systematic-debugging` or `mattpocock-skills:diagnosing-bugs` | Reproduce it with a failing test before changing code. Fix the cause. |
-| Delegate | 3 or more independent tasks | `superpowers:subagent-driven-development` | At most 3 at once. Each brief names the catalogues, the files, the decided behaviour and the test rules. The lead re-runs every check. |
+| Delegate | 3 or more independent tasks | `superpowers:subagent-driven-development` | At most 3 at once. Each brief names the catalogues, the files the agent owns, the decided behaviour and the test rules. Without per-task isolation it also names the files every task touches (catalogues, the test registry, manifests, the decisions file): tasks take turns on them. One build at a time when the build is one running app or shares state. The lead re-runs every check. |
 | Impact | A change to a shared module in a large repository | A code graph (section 5) | The catalogue's "used by" line, plus a search for callers |
-| Review | Before a merge or PR | `superpowers:requesting-code-review`, `code-winnow` for generated chaff | Read the diff against the plan and the rules in `AGENTS.md` (reuse gate, tests, scope) |
+| Review | Before a merge, PR or check-in | `superpowers:requesting-code-review`, `code-winnow` for generated chaff | Read the diff (the tool's own, or against a snapshot) against the plan and the rules in `AGENTS.md` (reuse gate, tests, scope) |
 | Verify | Before saying "done" | `superpowers:verification-before-completion` | Run the check, and the real test when its surfaces changed. Report the counts you saw. |
-| Decisions | A design choice others must follow | `mattpocock-skills:domain-modeling` (glossary, ADRs) | One paragraph in `docs/decisions/` |
+| Decisions | A design choice others must follow | `mattpocock-skills:domain-modeling` (glossary, ADRs) | One paragraph in the project's existing decisions file or folder (such as a `DECISIONS.md`); in `docs/decisions/` only when there is none |
 | Agent docs | Editing `AGENTS.md`, a catalogue or a skill | `mattpocock-skills:writing-for-agents`, `skill-skill` for skills | Keep the root file at 120 lines or fewer, each rule stated once |
 
 Plugin skills are written `plugin:skill`. A skill in a skills folder goes by its bare name.
+
+**Skills that assume git.** Name `superpowers:using-git-worktrees`, or any other skill built on
+git branches, only when the project uses git. Under another tool, or none, the Isolate line
+gives that tool's rule from [version-control.md](version-control.md).
 
 ## 3. Write it into AGENTS.md
 
 Plan, Build (test first), Review and Verify always get a line, in any repository, however
 small. Add the other stages this project will use. Fill in the real check command and
-tracker. Create each folder a line names, such as `docs/plans/` or `docs/decisions/`, with a
-one-line `README.md` saying what goes there: the catalogue check fails on a named folder that
-does not exist. Example, for a user who has superpowers and the Karpathy guidelines:
+tracker. Point a line at the folder or file the project already uses for that job, such as a
+design folder or a `DECISIONS.md`. Create a folder only when there is none, such as
+`docs/plans/` or `docs/decisions/`, with a one-line `README.md` saying what goes there: the
+catalogue check fails on a named folder that does not exist. Example, for a user who has superpowers and the Karpathy guidelines:
 
 ```markdown
 ## Workflow

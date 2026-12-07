@@ -61,6 +61,17 @@ class FindDuplicateNamesTest(unittest.TestCase):
         self.assertNotIn("helper", run([str(root)])[1])
         self.assertIn("helper x2", run([str(root), "--include-tests"])[1])
 
+    def test_other_version_controls_metadata_is_not_code(self):
+        root = make_tree({"a.py": "def to_posix(p):\n    pass\n", ".hg/store/b.py": "def to_posix(p):\n    pass\n",
+                          ".plastic/c.py": "def to_posix(p):\n    pass\n", ".svn/pristine/d.py": "def to_posix(p):\n    pass\n"})
+        self.assertNotIn("to_posix x", run([str(root)])[1])
+
+    def test_lore_ignore_file_is_honoured(self):
+        root = make_tree({".loreignore": "Generated/\n", "Content/a.py": "def to_posix(p):\n    pass\n",
+                          "Content/Generated/b.py": "def to_posix(p):\n    pass\n"})
+        (root / ".lore").mkdir()
+        self.assertNotIn("to_posix x", run([str(root / "Content")])[1])
+
     def test_skipped_folder_names_apply_inside_the_tree_only(self):
         # The tree may itself sit under a folder named build, out or Temp (the Windows temp folder).
         root = make_tree({"build/proj/a.py": "def to_posix(p):\n    pass\n",

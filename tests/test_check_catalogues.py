@@ -1,10 +1,13 @@
 import contextlib
 import io
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build-essential" / "scripts"))
 import check_catalogues as cc  # noqa: E402
@@ -172,6 +175,81 @@ class CheckCataloguesTest(unittest.TestCase):
             " `superpowers:brainstorming` and `@scope/pkg`.\n")
         root = make_repo(good_files(**{"AGENTS.md": index, ".gitignore": "coverage.xml\n"}), git=True)
         self.assertEqual(problems(root), [])
+
+    def test_root_skips_ignored_paths_without_git(self):
+        # A Diversion workspace: no git, and .gitignore and .dvignore still say what is not shared.
+        index = ROOT_INDEX + "\nReports go to `reports/latest.html`; the cache is `cache/`.\n"
+        root = make_repo(good_files(**{"AGENTS.md": index, ".gitignore": "reports/\n", ".dvignore": "cache/\n",
+                                       ".diversion/config": ""}))
+        self.assertEqual(problems(root), [])
+
+
+class LanguagesTest(unittest.TestCase):
+    def test_verse_files_count_as_code(self):
+        root = make_repo(good_files(**{"Content/game/round.verse": ""}))
+        self.assertIn("Content/game/: 1 code file(s) and no catalogue at or above it "
+                      "(add Content/game/AGENTS.md, or one in a parent folder)", problems(root))
+
+    def test_ext_adds_a_code_extension(self):
+        # `.qz` stands for a language the default list does not know.
+        root = make_repo(good_files(**{"scripts/run.qz": ""}))
+        self.assertEqual(problems(root), [])
+        self.assertTrue(any(p.startswith("scripts/: 1 code file(s)") for p in problems(root, code_ext={".qz"})))
+        self.assertEqual(main_exit(["--root", str(root), "--ext", "qz"]), 1)
+        self.assertEqual(main_exit(["--root", str(root), "--ext", ".qz"]), 1)
+
+    def test_list_ext_prints_the_code_extensions(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(cc.main(["--list-ext", "--ext", ".qz"]), 0)
+        listed = out.getvalue().split()
+        for ext in (".py", ".gd", ".verse", ".cs", ".qz"):
+            self.assertIn(ext, listed)
+
+    def test_unreal_engine_files_and_folders_are_not_code_to_catalogue(self):
+        root = make_repo(good_files(**{
+            "src/Island.umap": "", "src/M_Berry.uasset": "", "src/__ExternalActors__/Island/0/K3/Q9.uasset": "",
+            "src/__ExternalObjects__/Island/1/AB/C2.uasset": "", "Intermediate/Build/x.generated.h": "",
+            "Saved/Logs/editor.log": ""}))
+        self.assertEqual(problems(root), [])
+
+
+class VersionControlTest(unittest.TestCase):
+    def setUp(self):
+        self.fence = tempfile.mkdtemp(prefix="cc-vcs-")
+        patcher = mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(Path(self.fence).resolve())})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def files_under(self, files, dirs=()):
+        top = Path(self.fence) / "work"
+        for rel, body in files.items():
+            (top / rel).parent.mkdir(parents=True, exist_ok=True)
+            (top / rel).write_text(body, encoding="utf-8")
+        for d in dirs:
+            (top / d).mkdir(parents=True, exist_ok=True)
+        return top
+
+    def test_root_ignore_file_of_a_tool_above_the_checked_folder(self):
+        # The project folder holds Lore's .lore/ and .loreignore; the check runs in Content/ below it.
+        files = {f"Island/Content/{k}": v for k, v in good_files().items()}
+        files.update({"Island/.loreignore": "Content/Generated/\n", "Island/Content/Generated/gen.py": ""})
+        top = self.files_under(files, dirs=["Island/.lore"])
+        self.assertEqual(problems(top / "Island" / "Content"), [])
+
+    @unittest.skipUnless(shutil.which("git"), "git not installed")
+    def test_folder_an_outer_repository_ignores_is_still_checked(self):
+        top = self.files_under({".gitignore": "runs/\n", **{f"runs/one/{k}": v for k, v in good_files().items()},
+                                "runs/one/tools/x.py": ""})
+        subprocess.run(["git", "init", "-q"], cwd=top, check=True)
+        self.assertTrue(any(p.startswith("tools/: 1 code file(s)") for p in problems(top / "runs" / "one")))
+
+    def test_problem_message_names_the_change_not_a_commit(self):
+        root = make_repo(good_files(**{"src/new.py": ""}))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            cc.main(["--root", str(root)])
+        self.assertIn("in the same change", out.getvalue())
 
 
 if __name__ == "__main__":

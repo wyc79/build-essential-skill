@@ -52,8 +52,14 @@ Fill this in and keep it at 120 lines or fewer.
 
 ## Check
 
-- `<check command>`: types, lint, format, unit tests and the catalogue check. Green before every commit.
+- `<check command>`: types, lint, format, unit tests and the catalogue check. Green before every commit or check-in.
 - `<real-test command>`: builds what ships and runs it the way a user would. Run it when a change touches <surfaces>.
+
+## Revision control
+
+<At most 8 lines: the tool and its root; the read-only commands agents may run; the owner's actions, in the
+tool's own words; how parallel work is kept apart; how a subagent's diff is reviewed; binary and locked
+files. Examples for git and for Lore: version-control.md in the build-essential skill.>
 
 ## Layout: folder catalogues
 
@@ -69,8 +75,8 @@ folders the task touches, and extend what is there.**
 
 Dependencies point one way: <cli, ui, engine adapters> → `<core>`. `<core>` imports no <UI, engine, platform, network>.
 
-**Upkeep:** a commit that adds, removes, renames or changes the job of a file updates its folder's catalogue
-in the same commit. `<check command>` fails otherwise.
+**Upkeep:** a change (a commit, changelist or check-in) that adds, removes, renames or changes the job of a
+file updates its folder's catalogue in the same change. `<check command>` fails otherwise.
 
 ## How to work
 
@@ -90,8 +96,9 @@ build-essential skill for the stages, and fill in only the skills this user has 
 
 ## Never without asking
 
-- <project-specific: push or publish; add or upgrade dependencies; edit engine-owned files; touch secrets;
-  move or rename files; change frozen data or configs>
+- <project-specific: share or publish, named in the tool's words (push, submit, check in); spend money or
+  call paid APIs; add or upgrade dependencies; edit engine-owned files; touch secrets; move or rename files;
+  change frozen data or configs>
 ```
 
 ## Catalogue format
@@ -144,35 +151,53 @@ index.
 
 ## The check
 
-Copy `scripts/check_catalogues.py` from this skill into the repository, for example as
-`tools/check_catalogues.py`. Then make the check command run it.
+Copy `scripts/check_catalogues.py` and `scripts/vcs_files.py` from this skill into the project,
+side by side, for example into `tools/`. Then make the check command run the first. Where
+`python3` may not run (on Windows it can be the Store alias), copy the probe too and call the
+script through it ([version-control.md](version-control.md), section 8).
 
 | Project | Wiring |
 |---|---|
-| npm | `"check": "... && python3 tools/check_catalogues.py"` |
+| npm | `"check": "... && node tools/with_python.mjs tools/check_catalogues.py"` |
 | Python | A test such as `tests/test_catalogues.py` that imports the script and asserts `check(ROOT)[0] == []`. Then it counts in the test run. |
-| make, Godot, Unity, C++ | A `check` target or a `tools/check.sh` that runs the tests, then the script |
+| make, Godot, Unity, C++ | A `check` target or a `tools/check.sh` that runs the tests, then `bash tools/with_python.sh tools/check_catalogues.py` |
+| UEFN, or any engine that builds only in its editor | A `tools/check.sh` with a `--catalogues-only` mode: the part an agent can run with the editor closed or busy ([games.md](games.md)) |
 | No Python allowed | Port it as a test in the project's own framework. PalimTeX did this as `catalogues.test.ts`. |
+
+**Code files** are those whose extension is on the script's list: `--list-ext` prints it. List
+the extensions the project's code uses. For each one missing, add `--ext <ext>` to the command
+in the check: a language the list does not know is a folder the check never asks about.
 
 The script fails when:
 
 - a file is missing from its nearest catalogue;
 - a path named in a catalogue, or in the root `AGENTS.md`, is gone (in the root file, build
-  output, git-ignored files and paths outside the repository are skipped);
+  output, files the version control ignores and paths outside the project are skipped);
 - `name`, `description` or `depends` is missing;
 - a catalogue is over 60 lines;
 - a catalogue is not linked from the root index;
 - a `CLAUDE.md` import is missing;
 - a code folder has no catalogue.
 
-Engine sidecars (`.meta`, `.uid`, `.import`) and git-ignored files are skipped. Run it with
-`--help` for the options.
+Files come from `git ls-files` under git. Under another tool, or none, they come from a walk
+that honours the tool's ignore file when its rules are gitignore's (`vcs_files.py` lists which).
+Engine sidecars (`.meta`, `.uid`, `.import`), Unreal `.uasset` and `.umap` files, and ignored
+files are skipped. Run it with `--help` for the options.
 
-**Red proof:** add `zz_unlisted.<ext>` to a catalogued folder and run the check command. It must
-fail and name the file. Delete the file, and it is green again.
+**Red proof**, both parts:
 
-**After every merge, run the check again.** Two branches can each grow a catalogue to 60
-lines; git merges them cleanly into 61.
+1. Add `zz_unlisted.<ext>` to a catalogued folder and run the check command. It must fail and
+   name the file.
+2. Once per code extension the project uses: make a new folder `zz_probe/` holding one file
+   of that extension, `zz_probe/probe.<ext>`, and run the check command. It must fail with
+   `zz_probe/: 1 code file(s) and no catalogue`. If it passes, the check does not see that
+   language: add it with `--ext` and run again. Delete the folder.
 
-**Notes and scratch files** go outside the repository, or into a folder that the linters and
-the check already ignore. Linters ignore `.git/info/exclude`.
+Delete the unlisted file too, and the check is green again.
+
+**After every merge, run the check again.** Two parallel changes can each grow a catalogue to
+60 lines and merge cleanly into 61.
+
+**Notes and scratch files** go outside the project, or into a folder that the linters and the
+check already ignore. Under git, a folder named in `.git/info/exclude` is ignored on this
+machine only, by git and by the catalogue check; linters differ, so check that they skip it.

@@ -10,7 +10,7 @@
 
 | Kind | What | Examples |
 |---|---|---|
-| **Check** (fast, every commit) | Types, lint, format, unit, property and scenario tests, and the catalogue check | `npm run check`, `make check`, `pytest` |
+| **Check** (fast, every change) | Types, lint, format, unit, property and scenario tests, and the catalogue check | `npm run check`, `make check`, `pytest` |
 | **Real** (what ships, run like a user) | Build the release artifact and run it the way a user would | the CLI on each fixture; webviews in headless Chrome; an editor extension in a real editor host; a game booting a smoke scene headless with a fixed seed |
 
 **Fixture run.** Add this when the project has fixtures.
@@ -27,13 +27,18 @@
 Unit tests read fixtures piece by piece. The fixture run catches what only shows when
 everything runs together.
 
+**Editor-only engines.** When the game builds and plays only inside an open editor (UEFN), the
+real test is a written play test: the steps, and the log lines that show a pass. A person runs
+it, and the report says it was not run ([games.md](games.md)).
+
 ## Rules
 
-1. **Baseline first.** Run both kinds on the starting commit and record the counts and
-   durations. A red baseline stops the work: report it, and let the user decide.
+1. **Baseline first.** Run both kinds on the starting state (a commit, a synced changelist,
+   or a snapshot) and record the counts and durations. A red baseline stops the work: report it, and let the user decide.
 2. **Green at every merge.** Zero failures in both kinds, with no new skip/only/todo and no
-   "known flaky" exception. Run again after merging. Tree identity with the tested commit
-   (`git rev-parse <merge>^{tree}`) counts as run.
+   "known flaky" exception. Run again after merging. Identical files count as run: under git,
+   the merge's tree equals the tested commit's (`git rev-parse <merge>^{tree}`); otherwise a
+   snapshot diff shows nothing ([version-control.md](version-control.md)).
 3. **Counts never drop.** The only exception is tests for deleted code, listed by name.
 4. **Existing tests are the spec.**
    - Allowed: updating an import or a path because code moved.
@@ -41,12 +46,12 @@ everything runs together.
      broadened regex, or an expected value changed without a stated reason.
    - An intended behaviour change lists each changed assertion: old, new, and why.
 5. **Every bug fix has a test seen failing.** Run the new test against the old code first.
-   Use a saved copy, or the starting commit in a worktree. Never `git checkout --` a file that
-   holds uncommitted work.
+   Use a snapshot copy, or under git the starting commit in a worktree. Never revert a file that
+   holds work nobody has recorded (`git checkout --`, `p4 revert`, `svn revert` and the like).
 6. **A pass on retry is a failure.** Name the cause (timing, shared state, order, environment)
    before merging.
-7. **The lead re-runs everything.** A subagent's "all green" is a claim. Re-run on the branch
-   before merging, and read every diff to an existing test file against rule 4.
+7. **The lead re-runs everything.** A subagent's "all green" is a claim. Re-run on its branch,
+   or on its files as they stand, before merging, and read every diff to an existing test file against rule 4.
 8. **Fixtures are inputs.** Never edit a fixture to make a run pass. Add one only to model a
    new case, and update its catalogue entry.
 9. **Test data is invented.** Real user projects are read-only checks on a copy. Nothing from
