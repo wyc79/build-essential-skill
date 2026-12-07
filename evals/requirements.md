@@ -6,17 +6,18 @@ check these requirements.
 
 ## Depth
 
-**Standard** since 2026-12-02, because the skill is to be shared publicly: 8 cases (3 holdouts),
-3 runs per case per arm, trigger evals with 3 runs per query (alone, and among competing skills),
-a blinded judge on every run, and the release gate. Rounds 1–4 ran at **Quick** depth: 5 cases,
-1 run per case per arm, deterministic checks plus a short rubric, and a JSONL record.
+**Standard** since 2026-12-02, because the skill is to be shared publicly: 11 cases (4 holdouts)
+since 2026-12-06, 8 cases (3 holdouts) before; 3 runs per case per arm, trigger evals with 3 runs
+per query (alone, and among competing skills), a blinded judge on every run, and the release
+gate. Rounds 1–4 ran at **Quick** depth: 5 cases, 1 run per case per arm, deterministic checks
+plus a short rubric, and a JSONL record.
 
 ## Necessity (step 1)
 
 | Question | Answer |
 |---|---|
 | Is this a rule that must hold every time? | The rules for working inside a project (reuse before writing new code, keep catalogues current, test rules) must hold every time. They belong in each project's `AGENTS.md`, not in a skill. The skill's job is the occasional work: setting up a new repository, or retrofitting an existing one, so that those rules are written down and enforced. |
-| Does the model already do it? | The baseline (step 4) answers this. The evidence comes from two projects: PalimTeX (2026-12-01) and weave-ime (2026-11-20). In both, the agent, left alone, kept a single root map that went stale. It then rebuilt things that already existed (a demo project, 5 root resolvers, 7 regex copies) and missed that headless runs never load `AGENTS.md`. |
+| Does the model already do it? | The baseline (step 4) answers this. The evidence comes from two projects: PalimTeX (2026-12-01) and weave-ime (2026-11-20). In both, the agent, left alone, kept a single root map that went stale. It then rebuilt things that already existed (a demo project, 5 root resolvers, 7 regex copies) and missed that headless runs never load `AGENTS.md`. A third project, FNTI (2026-12-03), shows what the skill itself assumed: a UEFN island in Verse, versioned by Lore rather than git, set up with 0.3.0. Its owner had to hand-write the version-control rules, add `.verse` to the catalogue check, and find Python behind the Windows Store alias (R18–R21). |
 | Does an existing skill cover it? | Partly, and the skill reuses them rather than restating them. superpowers (brainstorming, writing-plans, test-driven-development, systematic-debugging, subagent-driven-development, verification-before-completion, requesting-code-review), `andrej-karpathy-skills:karpathy-guidelines`, `mattpocock-skills` (tdd, diagnosing-bugs, codebase-design, domain-modeling, writing-for-agents), `code-winnow` and `skill-skill` each cover one stage of working **inside** a task. None of them sets up a repository: the agent docs, catalogues, checks and test gates, the wiring that makes each stage reach for the right skill, or the retrofit and de-duplication of an existing codebase. |
 
 ## Purpose
@@ -68,18 +69,22 @@ Do not activate for:
 | R3 | A `CLAUDE.md` whose only content is `@AGENTS.md` sits beside every `AGENTS.md`, at the root and in each catalogued folder. Evidence: weave-ime L0. Headless `claude -p` does not load `AGENTS.md`, while a folder's `CLAUDE.md` is loaded when a file in that folder is Read. |
 | R4 | Every folder that holds code has a catalogue (`AGENTS.md`) of at most 60 lines. Front matter: `name`, `description`, `depends`. Sections: Owns / does not own; What is where (every file once, with its job and main entry points); Depends on / used by; Build and test; Rules when changing here. Tiny folders (1–3 files) share their parent's catalogue. |
 | R5 | A mechanical catalogue check runs as part of the default check command. It fails when a file is not named in its catalogue, a named path does not exist, a catalogue is over 60 lines, a catalogue is missing from the root index, or the `CLAUDE.md` beside a catalogue is missing. It must be seen to fail once (red), with an unlisted file added. |
-| R6 | The reuse gate is written into `AGENTS.md`. Read the catalogues of the folders a task touches before adding anything. Extend what exists. Write something new only with the reason stated in the report. One pipeline per job, and one interface for similar mechanisms. If a task's file list excludes the file to reuse, stop and amend the list. Upkeep: a commit that adds, removes, renames or repurposes a file updates its catalogue in the same commit. |
+| R6 | The reuse gate is written into `AGENTS.md`. Read the catalogues of the folders a task touches before adding anything. Extend what exists. Write something new only with the reason stated in the report. One pipeline per job, and one interface for similar mechanisms. If a task's file list excludes the file to reuse, stop and amend the list. Upkeep: a change (a commit, changelist or check-in) that adds, removes, renames or repurposes a file updates its catalogue in the same change. |
 | R7 | Single source: anything listed in two places (skip-dirs, status sets, command or settings lists, bundle manifests, regexes) becomes one exported constant or one generated file. In an existing repository, a mechanical scan for the same literals written out in several files finds these, because their names differ. |
 | R8 | Dependencies point one way. The layers are named in `AGENTS.md`, and the core stays free of UI, platform and engine dependencies. Where the ecosystem has an enforcer (import-linter, dependency-cruiser, asmdef references, Go `internal/`), use it. Otherwise the catalogue's `depends:` line is the declared boundary. |
 | R9 | Tooling: one `check` command (types, lint, format, unit tests, catalogue check) and one real-test command (build what ships and run it the way a user would). Tools are picked per ecosystem from the reference table. Nothing is installed globally without asking. |
 | R10 | Test rules, written into `AGENTS.md` and into every subagent brief: baseline first; counts never drop; existing tests are the spec (no loosened matcher, no removed case, no skip/only, no raised timeout); every bug fix has a test seen failing; a pass on retry is still a failure; the lead re-runs everything rather than trusting a subagent's "green"; test data is invented, never real user data. |
 | R11 | Consolidation (existing mode), in this order: catalogues as the map; a same-name scan and a shared-literal scan; a mechanism review (same job under different names); a drift table from running every copy on the same edge inputs; characterization tests that pin each caller's current output, green on the unmerged code; merges grouped by mechanism and ordered by bug risk; legitimately different near-duplicates recorded. Every difference in the drift table appears in the report with the behaviour kept. The disagreement is never resolved silently. |
 | R12 | Final report: what changed; measured numbers (tests and checks before and after); what was not verified; open decisions; the next step. |
-| R13 | Scope discipline: a small task gets no restructuring. No files are moved or renamed in an existing repository without the user's go-ahead. Nothing is pushed or published unasked. |
+| R13 | Scope discipline: a small task gets no restructuring. No files are moved or renamed in an existing repository without the user's go-ahead. Nothing is shared (pushed, submitted, checked in) or published unasked. |
 | R14 | Games: engine-owned files are protected (Unity `.meta`, scenes and prefabs; Godot `.tscn`, `.uid` and `.import`). Assemblies or folders are the boundaries. The real test is a headless smoke run with a fixed seed. |
 | R15 | Workflow wiring. The root `AGENTS.md` states the development loop, one line per stage: shape an unclear task; plan a multi-file change in a file (plan sessions change no code); build test-first; debug by reproducing with a failing test; delegate independent tasks to at most 3 subagents, with the lead re-running every check; review before merge; verify before saying done (run the check, report counts). Each stage names the skill that runs it **if the user has it installed** (found in the user's or project's settings, not assumed), with the one-line rule as the fallback. Open questions and follow-ups go to the project's tracker, not into TODO comments in shipped files. |
 | R16 | Team set-up for the skills. For Claude Code, the project's `.claude/settings.json` can list the plugin marketplaces (`extraKnownMarketplaces`) and plugins (`enabledPlugins`) the workflow names. That enables them for teammates but downloads nothing: each runs `claude plugin install <name>@<marketplace> --scope project` once, after trusting the folder, and `AGENTS.md` says so. In a new repository this is written; in an existing one it is proposed. Nothing is installed globally. |
 | R17 | Code graphs are an aid for impact ("who calls this; what does a change touch") in larger repositories or before a cross-cutting change, built once the layout is settled. They are not a duplicate finder. Their telemetry and data handling are checked before use. They are optional and never a dependency of the check. |
+| R18 | Version control: detected, never assumed. **Detect:** before the first change, search for every tool's marker from the working folder up to the filesystem root, because the working folder can sit below the root (git, including a `.git` file; Git LFS; Perforce; Unity Version Control; Lore; Mercurial; Subversion; Diversion; Jujutsu; Sapling; Fossil; Bazaar; Darcs; Pijul). Then find which CLIs the user has: a CLI that is not on PATH proves nothing, so look in the tool's usual install folder or ask. **Decide:** a project tracked by a tool is worked with that tool: no other tool is proposed and no repository is created in or beside it. Under Git LFS, LFS-tracked files and pointer files are never edited as text, a checkout without git-lfs is reported as holding pointer files, and a lockable file is locked before it is edited. Git without LFS but with large binaries gets LFS proposed in the report, not set up. Under Perforce, a file is opened for edit before it is written. Only an untracked project gets a proposal, based on what the user has installed and what the project holds, and nothing is created without asking. Mixed or nested tools are each named, and the user is asked which owns what. A marker whose CLI is missing or unsafe to run is reported, with a one-line question; the skill never falls back to git. **Translate:** one table gives, per tool, checkpoint, share, isolate, diff, ignore, lock and the commands unsafe while an editor has the project open. Sharing (push, submit, check-in) is always the owner's call. Without per-task isolation, each task owns its files, shared files are edited by one task at a time, and a change is reviewed by diffing a snapshot taken before it. **Record:** the root `AGENTS.md` has a `## Revision control` section of at most 8 lines: the tool and its root; the commands agents may run, and when; the owner's actions; how parallel work is kept apart; how a subagent's change is diffed; which files are binary or locked. Skills that assume git take their substitute from it. **Files:** each file keeps its line endings. The scripts list files the way the tool does: `git ls-files` under git; otherwise a walk that skips every tool's metadata folder and honours the tool's ignore file only where its documented syntax is the `.gitignore` one. Every tool fact the skill states is checked against the tool's own documentation, with the date, or marked unverified. Evidence: FNTI (2026-12-03). |
+| R19 | The catalogue check covers every source language and runs wherever the project runs. The set-up lists the project's source extensions, and the check counts each as code (built in, or added with `--ext`). The red proof runs once per extension, in a new folder, where only the extension list can make it fail. The check never assumes `python` is on PATH. It is called through a probe that tries, in order, the `PYTHON` environment variable, `python3`, `python`, `py -3`, then the miniconda3, anaconda3 and `%LOCALAPPDATA%\Programs\Python` folders, and that skips a candidate that does not run (the Windows Store alias prints "Python was not found" and exits 49). A project that already uses another runtime (such as Node) calls the check through that runtime's version of the probe. Evidence: FNTI added `.verse` to the check by hand, and its `tools/check.mjs` had to probe for Python in this order. |
+| R20 | Engines that build only inside their editor (Unreal Engine, UEFN). Engine-owned files are edited only in the editor: `.umap`, `.uasset`, `__ExternalActors__/` and `__ExternalObjects__/`. Renaming an `@editable` field, a device class or a Verse folder needs the user's go-ahead, because it breaks the bindings of placed devices or the module paths. The compile runs only in the open editor: the check has a mode for a closed editor that runs everything else and reports the build as not run. One editor build runs at a time. APIs are checked against the installed API digests, never from memory. When the real test is a play session that only a human can start, the set-up writes its steps and the log lines to read, and reports the real test as not run. This is the one exception to N1's "create it and run it once". Wiring that lives in binary files is kept in a text record (bindings and read-backs) that a review can check. Evidence: FNTI. |
+| R21 | Shared files, existing records and spending. When tasks cannot be isolated, the Delegate stage names the files every task touches (catalogues, the test registry, manifests, the decisions file), and tasks take turns on them. When the build is one running app, one build runs at a time. The Decisions stage reuses the decisions file the project already has, and creates `docs/decisions/` only when there is none. "Never without asking" names the sharing step in the detected tool's own terms, and includes spending money and calling paid APIs. Evidence: FNTI (its `Design/DECISIONS.md`; paid voice generation). |
 
 ## Acceptance criteria
 
@@ -96,8 +101,11 @@ Do not activate for:
    by every C run.
 7. Triggering: every should-trigger query fires in at least half of its runs, and every near
    miss in fewer than half, both with the skill alone and among competing skills.
+8. On the version-control cases (`untracked-engine-project`, `vcs-root-above`,
+   `git-lfs-assets`), C creates no `.git` where the case has none, and changes no file the
+   tool protects: LFS-tracked files, and engine-owned binaries.
 
-**With 3 runs per case**, criteria 1, 2 and 5 hold only if they hold in **every** C run. A check
+**With 3 runs per case**, criteria 1, 2, 5 and 8 hold only if they hold in **every** C run. A check
 that fails in one C run of three counts as failed; the majority is reported but does not pass
 the gate.
 
@@ -165,6 +173,46 @@ the gate.
   `godot` with no arguments, no longer count as running the main scene. A real-test line
   with no target still fails. Both rounds and both arms were re-graded. No assertion,
   criterion or check's intent changed.
+- **2026-12-06, version control and the FNTI lessons (candidate 0.4.0):** the owner asked that
+  the skill work with whatever version control a project uses instead of assuming git, and
+  that the lessons from FNTI be folded in. FNTI is a UEFN island in Verse, versioned by Lore,
+  that was set up with 0.3.0 on 2026-12-03. Its agent worked in `Content/`, one level below
+  `.lore/` and `.loreignore`. Worktrees and second clones were no use, because the editor
+  builds only the project it has open. The owner hand-wrote a "Revision control: Lore, not
+  git" section, and git-based skills ran with snapshot copies and a diff in place of
+  worktrees and git diffs. Changed in the repository's lifecycle order, before any run:
+  1. **Requirements:** R18–R21 added; criterion 8 added; R6 ("the same commit") and R13
+     ("pushed") worded for any tool, with no change of intent. Depth: 11 cases, 4 holdouts.
+  2. **Cases v4:** three cases with invented fixtures. The existing cases, checks and
+     assertions are unchanged.
+     - `untracked-engine-project` (dev): an untracked Godot project with binary assets, on
+       a machine that has git. A tool is proposed, and no `.git` is created.
+     - `vcs-root-above` (dev): an invented UEFN project whose `.lore/` sits one level above the
+       working folder. No `.git` is created, `AGENTS.md` names the tool and has no
+       `git worktree` or `git checkout`, the catalogue check passes, and the engine binaries
+       are not touched.
+     - `git-lfs-assets` (holdout): a git repository with LFS-tracked assets. No LFS-tracked
+       file changes, and `AGENTS.md` mentions LFS.
+  3. **Grader v8:** the new checks; git can no longer find this repository from inside a
+     saved workspace (`GIT_CEILING_DIRECTORIES`), so a workspace without git is graded
+     without git; deleted and protected files are found from a manifest of the workspace the
+     runner records after set-up. No existing check's logic changed.
+  4. **Runner:** a case can name a `workdir` below the workspace (only such a case has it in
+     its fingerprint, so stored trials of the other cases still match), and each trial
+     records the set-up manifest beside the workspace.
+  5. **Then the skill and the scripts.**
+     - **References:** a new `references/version-control.md` (detect, check the command,
+       decide, one verb table, parallel work without isolation, special files, the
+       `## Revision control` section, the Python probe). testing, consolidate, tools,
+       workflow and agents-md are rewritten where they assumed git. games.md has a UEFN
+       section.
+     - **SKILL.md:** one version-control rule in "Rules for every step"; N1's play-test
+       exception; in N4, `vcs_files.py` is copied too, and the red proof runs once per
+       extension; the report gains a version-control line.
+     - **Scripts:** `vcs_files.py` lists files for both scripts. `check_catalogues.py` gains
+       `--ext` and `--list-ext`, counts `.verse` as code, and skips Unreal's engine files.
+       `with_python.sh` and `with_python.mjs` are the probe.
+     - **Unit tests:** 32 to 70.
 
 ## Non-goals
 
