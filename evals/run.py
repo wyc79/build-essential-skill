@@ -71,6 +71,10 @@ SYSTEM_NOTE = (
 )
 RUNNER_VERSION = "3"  # bump when the claude command line or the workspace preparation changes
 # 3: the fingerprint records the platform; on Windows, setup gets $FIXTURES as a forward-slash path for Git Bash
+# 3, 2026-12-06 (not bumped: nothing changes for a case without `workdir`, so stored trials still match):
+#    a case's `workdir` is where the skill is installed and the agent starts, below the workspace the setup ran in;
+#    it enters the fingerprint only for the cases that set it. Each trial writes setup_manifest.json beside the
+#    workspace (not into it): every file's sha256 right after set-up, and whether set-up left a git repository.
 
 
 def sha(obj):
@@ -95,9 +99,22 @@ def runtime_version(text):
     return m.group(0) if m else None
 
 
+def setup_manifest(ws):
+    """Every file in the workspace right after set-up, with its sha256, and whether set-up left a git repository.
+    The grader compares the finished workspace with it when there is no git history to compare with."""
+    files = {}
+    for dirpath, dirnames, filenames in os.walk(ws):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
+        for f in filenames:
+            p = Path(dirpath) / f
+            files[p.relative_to(ws).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return {"git_repo": any(ws.rglob(".git")), "files": dict(sorted(files.items()))}
+
+
 def fingerprint(case, skill_sha256, model, runtime, budget):
     """Everything a trial's outcome depends on. Trials with equal fingerprints are interchangeable."""
-    return {"case": {k: case.get(k) for k in ("prompt", "setup", "files")},
+    keys = ("prompt", "setup", "files", "workdir") if case.get("workdir") else ("prompt", "setup", "files")
+    return {"case": {k: case.get(k) for k in keys},
             "fixtures": {d: tree_hash(EVALS / "files" / d) for d in fixture_dirs(case.get("setup"))},
             "skill_sha256": skill_sha256, "model": model, "runtime": runtime, "budget_usd": budget,
             "runner": RUNNER_VERSION, "system_note": SYSTEM_NOTE, "platform": sys.platform}
@@ -207,10 +224,12 @@ def run_trial(case, condition, run_no, args, out_root, planned_fp):
                          GIT_AUTHOR_EMAIL="fixture@example.invalid", GIT_COMMITTER_NAME="Eval Fixture",
                          GIT_COMMITTER_EMAIL="fixture@example.invalid")
         subprocess.run([find_bash(), "-c", case["setup"]], cwd=ws, env=setup_env, check=True)
+    (run_dir / "setup_manifest.json").write_text(json.dumps(setup_manifest(ws), indent=1), encoding="utf-8")
+    start = ws / case["workdir"] if case.get("workdir") else ws  # where the agent starts and the skill is installed
     skill_identity = None
     source = {"with_skill": args.skill_dir, "previous_skill": args.previous_skill_dir}.get(condition)
     if source is not None:
-        copied = ws / ".claude" / "skills" / args.skill_dir.name  # same installed name in both arms
+        copied = start / ".claude" / "skills" / args.skill_dir.name  # same installed name in both arms
         shutil.copytree(source, copied)
         # Hash the copy the agent will see, at copy time; the source may change while trials run.
         skill_identity = {"content_sha256": content_hash(copied), "git": git_identity(source)}
@@ -221,13 +240,13 @@ def run_trial(case, condition, run_no, args, out_root, planned_fp):
            "--append-system-prompt", SYSTEM_NOTE, "--disallowedTools", "Bash(claude:*)",
            "--", case["prompt"]]
     trace = run_dir / "trace.jsonl"
-    start = time.time()
+    t0 = time.time()
     with open(trace, "w", encoding="utf-8") as fh:
-        proc = subprocess.run(cmd, cwd=ws, env=env, stdout=fh, stderr=subprocess.PIPE,
+        proc = subprocess.run(cmd, cwd=start, env=env, stdout=fh, stderr=subprocess.PIPE,
                               stdin=subprocess.DEVNULL, timeout=args.timeout)
-    wall_ms = int((time.time() - start) * 1000)
+    wall_ms = int((time.time() - t0) * 1000)
 
-    injected = ws / ".claude" / "skills"  # drop only the skill under test, keep anything the agent wrote
+    injected = start / ".claude" / "skills"  # drop only the skill under test, keep anything the agent wrote
     shutil.copytree(ws, run_dir / "outputs", dirs_exist_ok=True,
                     ignore=lambda d, names: [args.skill_dir.name] if Path(d) == injected else [])
     cleanup_error = None

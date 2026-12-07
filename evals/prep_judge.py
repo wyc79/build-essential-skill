@@ -10,22 +10,66 @@ side across runs (a check for position bias). The key records the seed, the run 
 --versus compares two candidates instead of the arms: this iteration's with_skill run ("current") against
 the same repeat of <iteration>'s with_skill run ("previous").
 Then give each <judge-dir>/<case>/ to a judge with no access to the skill (brief in evals/README.md).
+A workspace that set-up left without git (the version-control cases) is diffed against a fresh run of the case's
+set-up, which is deterministic, instead of a root commit.
 """
 import argparse
+import difflib
 import json
+import os
 import random
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 MASK = "build-essential"
-IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".venv", "node_modules", ".godot", ".pytest_cache",
-                                ".ruff_cache", ".mypy_cache")  # .godot: an engine cache, names past Windows' path limit
+SKIP = {".git", "__pycache__", ".venv", "node_modules", ".godot", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+IGNORE = shutil.ignore_patterns(*SKIP)  # .godot: an engine cache, names past Windows' path limit
 
 
 def git(args, cwd):
+    # The runs live inside this repository: without the ceiling, git in a workspace with no .git of its own
+    # would report this repository's history.
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(Path(cwd).resolve().parent))
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace").stdout
+                          errors="replace", env=env).stdout
+
+
+def tree(root):
+    out = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP]
+        for f in filenames:
+            p = Path(dirpath) / f
+            out[p.relative_to(root).as_posix()] = p
+    return out
+
+
+def snapshot_diff(case, ws):
+    """A unified diff of the finished workspace against a fresh run of the case's set-up."""
+    from run import EVALS, find_bash  # noqa: E402  (run.py sits beside this file)
+    before = Path(tempfile.mkdtemp(prefix="be-judge-setup-"))
+    try:
+        subprocess.run([find_bash(), "-c", case["setup"]], cwd=before, check=True, capture_output=True,
+                       env=dict(os.environ, FIXTURES=(EVALS / "files").as_posix()))
+        old, new = tree(before), tree(ws)
+        chunks = []
+        for rel in sorted(set(old) | set(new)):
+            a = old[rel].read_bytes() if rel in old else b""
+            b = new[rel].read_bytes() if rel in new else b""
+            if a == b:
+                continue
+            if b"\0" in a[:8000] or b"\0" in b[:8000]:
+                chunks.append(f"Binary file {rel} {'added' if rel not in old else 'deleted' if rel not in new else 'changed'}\n")
+                continue
+            chunks += difflib.unified_diff(a.decode("utf-8", "replace").splitlines(True),
+                                           b.decode("utf-8", "replace").splitlines(True),
+                                           f"a/{rel}" if rel in old else "/dev/null",
+                                           f"b/{rel}" if rel in new else "/dev/null")
+        return "".join(c if c.endswith("\n") else c + "\n" for c in chunks)
+    finally:
+        shutil.rmtree(before, ignore_errors=True)
 
 
 def main():
@@ -59,10 +103,14 @@ def main():
                 shutil.rmtree(dst)
             ws = src / "outputs"
             shutil.copytree(ws, dst / "workspace", ignore=IGNORE)
-            base = git(["rev-list", "--max-parents=0", "HEAD"], ws).split()[0]
-            git(["add", "-A", "-N", "."], ws)  # show new files in the diff
-            diff = git(["diff", base, "--", ".", ":!*__pycache__*", ":!node_modules"], ws)
-            git(["reset", "-q"], ws)
+            manifest = src / "setup_manifest.json"
+            if manifest.is_file() and not json.loads(manifest.read_text(encoding="utf-8")).get("git_repo"):
+                diff = snapshot_diff(evals[cid], ws)  # no git after set-up; a .git now is the agent's own
+            else:
+                base = git(["rev-list", "--max-parents=0", "HEAD"], ws).split()[0]
+                git(["add", "-A", "-N", "."], ws)  # show new files in the diff
+                diff = git(["diff", base, "--", ".", ":!*__pycache__*", ":!node_modules"], ws)
+                git(["reset", "-q"], ws)
             (dst / "diff.patch").write_text(diff, encoding="utf-8")
             meta = json.loads((src / "run.json").read_text(encoding="utf-8"))
             (dst / "final_message.md").write_text((meta.get("final_message") or "").replace(MASK, "<skill>"),

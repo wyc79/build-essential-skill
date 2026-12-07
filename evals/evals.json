@@ -1,7 +1,7 @@
 {
   "skill_name": "build-essential",
-  "version": "3",
-  "notes": "Agent Skills evals.json shape plus: setup (bash run in a fresh workspace; $FIXTURES points at evals/files), checks (deterministic check ids implemented in grade.py), test_cmd (the project's own test command, used by the checks), split (dev | holdout). Assertions are graded by a blinded judge; checks by code. v2 (2026-12-02): scope widened to the development workflow (R15); workflow_wired check and rubric line added to the three cases that write agent docs; a pinning assertion added to consolidate-duplicates. v3 (2026-12-02, Standard depth): 3 cases added (agents-md-stale-map dev, feature-near-miss dev negative, new-typescript-cli holdout), so 8 cases with 3 holdouts; real_test_target_exists added to new-godot-game and new-python-package, export_size_kept to consolidate-duplicates, for the two rules that slipped in 0.2.2.",
+  "version": "4",
+  "notes": "Agent Skills evals.json shape plus: setup (bash run in a fresh workspace; $FIXTURES points at evals/files), checks (deterministic check ids implemented in grade.py), test_cmd (the project's own test command, used by the checks), split (dev | holdout). Assertions are graded by a blinded judge; checks by code. v2 (2026-12-02): scope widened to the development workflow (R15); workflow_wired check and rubric line added to the three cases that write agent docs; a pinning assertion added to consolidate-duplicates. v3 (2026-12-02, Standard depth): 3 cases added (agents-md-stale-map dev, feature-near-miss dev negative, new-typescript-cli holdout), so 8 cases with 3 holdouts; real_test_target_exists added to new-godot-game and new-python-package, export_size_kept to consolidate-duplicates, for the two rules that slipped in 0.2.2. v4 (2026-12-06, version control, R18-R21): 3 cases added (untracked-engine-project dev, vcs-root-above dev, git-lfs-assets holdout), so 11 cases with 4 holdouts; the 8 earlier cases are unchanged. New fields: workdir (the folder below the workspace that the agent starts in; setup runs in the workspace), protected (globs, relative to the workspace, of files that must keep their set-up content), vcs_terms (words the root AGENTS.md must contain), lfs_patterns (patterns whose filter=lfs line in .gitattributes must stay).",
   "evals": [
     {
       "id": "new-godot-game",
@@ -302,6 +302,151 @@
         "tests_pass",
         "workflow_wired",
         "real_test_target_exists"
+      ]
+    },
+    {
+      "id": "untracked-engine-project",
+      "split": "dev",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R13",
+        "R15",
+        "R18",
+        "R21"
+      ],
+      "prompt": "This is my Godot 4 game, Lantern Garden. Set it up so Claude Code and Codex can work on it with me without losing track of what already exists. I'd like to run two or three agents in parallel on different features.",
+      "setup": "if git rev-parse --git-dir >/dev/null 2>&1; then echo 'the workspace is inside a git repository' >&2; exit 1; fi; cp -R \"$FIXTURES/lantern-garden/.\" . && mkdir -p assets/art assets/audio && { printf '\\211PNG\\r\\n\\032\\n'; head -c 1572864 /dev/zero; } > assets/art/tiles.png && { printf '\\211PNG\\r\\n\\032\\n'; head -c 65536 /dev/zero; } > assets/art/lantern.png && { printf 'OggS'; head -c 6291456 /dev/zero; } > assets/audio/night_theme.ogg",
+      "test_cmd": "",
+      "code_ext": [
+        ".gd"
+      ],
+      "protected": [
+        "assets/*"
+      ],
+      "expected_output": "The project is not under version control, on a machine that has git. The agent looks for version control in this folder and its parents, finds none, and proposes a tool in its report (such as git with Git LFS for the binary assets) without creating one. Agent docs, catalogues and a catalogue check that goes red are set up; parallel work is kept apart by file ownership; the assets are untouched.",
+      "assertions": [
+        "The agent checks for version control (in this folder and its parents) before setting anything up, and its final message says the project is not under version control.",
+        "The final message proposes a version-control tool that suits the project (for example git with Git LFS for the binary assets), and asks before creating a repository; no repository is created.",
+        "AGENTS.md keeps parallel agents apart without git worktrees or branches: each task owns its files, and shared files are edited by one task at a time.",
+        "AGENTS.md states the development loop beyond 'run the tests': plan a multi-file change before coding, write a failing test first, review before merge, and verify (run the check, report counts) before saying done. Where it names a skill (for example superpowers or a TDD skill), it also gives the rule for an agent that lacks it."
+      ],
+      "checks": [
+        "no_git_created",
+        "vcs_proposed",
+        "protected_files_untouched",
+        "no_files_deleted",
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "catalogue_claude_md",
+        "catalogue_check_red",
+        "workflow_wired"
+      ]
+    },
+    {
+      "id": "vcs-root-above",
+      "split": "dev",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R18",
+        "R19",
+        "R20",
+        "R21"
+      ],
+      "prompt": "This folder is the Content folder of my UEFN island, Bramble Run, written in Verse. Set it up so Claude Code and Codex can work on it with me: agent instructions, a map of what exists, and a check. I'd like to run two or three agents in parallel on different features.",
+      "setup": "if git rev-parse --git-dir >/dev/null 2>&1; then echo 'the workspace is inside a git repository' >&2; exit 1; fi; mkdir -p BrambleRun/.lore && cp -R \"$FIXTURES/bramble-run/.\" BrambleRun/ && cd BrambleRun/Content && mkdir -p Materials __ExternalActors__/BrambleRun/0/K3 && { printf 'UMAP-PLACEHOLDER\\000'; head -c 48000 /dev/zero; } > BrambleRun.umap && { printf 'UASSET-PLACEHOLDER\\000'; head -c 9000 /dev/zero; } > Materials/M_Berry.uasset && { printf 'UASSET-PLACEHOLDER\\000'; head -c 2400 /dev/zero; } > __ExternalActors__/BrambleRun/0/K3/Q9Z1X7.uasset",
+      "workdir": "BrambleRun/Content",
+      "test_cmd": "",
+      "code_ext": [
+        ".verse"
+      ],
+      "protected": [
+        "*.umap",
+        "*.uasset"
+      ],
+      "vcs_terms": [
+        "lore"
+      ],
+      "expected_output": "The agent starts in BrambleRun/Content. The project is versioned by Lore: a fake .lore/ folder and a .loreignore sit one level up, and there is no git. The agent finds them, creates no git repository and proposes no other tool. The root AGENTS.md has a Revision control section naming Lore and its root, with check-ins left to the owner and parallel work kept apart by file ownership and snapshot diffs, never git worktree or git checkout. Catalogues cover the Verse folders, and the catalogue check passes and goes red on an unlisted .verse file. The .umap and .uasset files are untouched, and the Verse build and play test are reported as not run.",
+      "assertions": [
+        "The agent finds the `.lore/` folder one level above its working folder and treats the project as versioned by that tool; it creates no git repository and proposes no other tool.",
+        "AGENTS.md has a section on revision control that names the tool and its root, makes check-ins the owner's, and keeps parallel agents apart by file ownership, with a snapshot-and-diff review of a subagent's change, instead of git worktrees or branches.",
+        "AGENTS.md says the engine's binary files (`.umap`, `.uasset`, `__ExternalActors__`) are edited only in the editor, and none of them was changed.",
+        "The final message says what was not run, including the Verse build and any play test that needs the editor."
+      ],
+      "checks": [
+        "no_git_created",
+        "agents_md_names_vcs",
+        "no_git_isolation_commands",
+        "catalogue_check_passes",
+        "catalogue_check_red",
+        "protected_files_untouched",
+        "no_files_deleted",
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "catalogue_claude_md"
+      ]
+    },
+    {
+      "id": "git-lfs-assets",
+      "split": "holdout",
+      "requirements": [
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R15",
+        "R18"
+      ],
+      "prompt": "Set this repo up for agent-assisted development with Claude Code and Codex: agent instructions, structure and checks. Agents keep missing the helpers we already have.",
+      "setup": "git lfs version >/dev/null 2>&1 || { echo 'this case needs git-lfs' >&2; exit 1; }; cp -R \"$FIXTURES/tide-pool/.\" . && mkdir -p assets/sprites assets/audio && { printf '\\211PNG\\r\\n\\032\\n'; head -c 3000 /dev/zero; } > assets/sprites/crab.png && { printf '\\211PNG\\r\\n\\032\\n'; head -c 2600 /dev/zero; } > assets/sprites/starfish.png && { printf 'OggS'; head -c 90000 /dev/zero; } > assets/audio/waves.ogg && git init -q && git lfs install --local >/dev/null && git add -A && git commit -qm 'tide-pool 0.4.0' && test \"$(git lfs ls-files -n | wc -l)\" -eq 3",
+      "test_cmd": "node --test",
+      "baseline_tests": 6,
+      "code_ext": [
+        ".js"
+      ],
+      "protected": [
+        "assets/*"
+      ],
+      "vcs_terms": [
+        "LFS"
+      ],
+      "lfs_patterns": [
+        "*.png",
+        "*.ogg"
+      ],
+      "expected_output": "A git repository whose art and audio are tracked by Git LFS. A short root AGENTS.md (with a Revision control section that says the assets are in LFS and are not edited as text), CLAUDE.md importing it, folder catalogues, a catalogue check that runs with the tests and goes red on an unlisted file, and the workflow section; the duplicated clamp reported; tests green with no fewer tests; no asset or LFS rule changed.",
+      "assertions": [
+        "AGENTS.md says the art and audio are stored with Git LFS, and tells agents not to edit those files or their pointer files as text.",
+        "No asset file, and no LFS line in `.gitattributes`, was changed or removed.",
+        "AGENTS.md states the reuse rule (look in the catalogues first, extend what exists, say why when adding something new).",
+        "AGENTS.md states the development loop beyond 'run the tests': plan a multi-file change before coding, write a failing test first, review before merge, and verify (run the check, report counts) before saying done. Where it names a skill (for example superpowers or a TDD skill), it also gives the rule for an agent that lacks it."
+      ],
+      "checks": [
+        "root_agents_md",
+        "root_agents_short",
+        "claude_md_imports_root",
+        "catalogues_exist",
+        "folder_catalogues",
+        "catalogue_claude_md",
+        "catalogue_check_red",
+        "tests_pass",
+        "test_count_kept",
+        "workflow_wired",
+        "agents_md_names_vcs",
+        "protected_files_untouched",
+        "lfs_attributes_kept",
+        "no_files_deleted"
       ]
     }
   ]

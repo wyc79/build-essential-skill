@@ -9,6 +9,7 @@ judge (see README.md); this script only does what code can decide.
 Usage: python3 evals/grade.py --iteration iteration-1 [--evals <id> ...]
 """
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -36,7 +37,16 @@ ROOT_LINE_LIMIT = 120
 # 7: a godot command that imports, exports or checks (`--import`, `--export-release`, `--check-only`, ...) runs
 #    no scene, and a bare `godot` with no arguments names the binary; neither counts as running the project's
 #    main scene any more.
-GRADER_VERSION = "7"
+# 8: version-control cases (evals.json v4). Every git command and project command runs with GIT_CEILING_DIRECTORIES
+#    set above the saved workspace: the runs live inside this repository, so in a workspace without a .git of its
+#    own, git found this repository instead and diffed the wrong files. A case may name a `workdir` (the agent's
+#    start folder, below the workspace); checks get that folder, and scratch copies take the whole workspace.
+#    Deleted and protected files are read from the set-up manifest that run.py records, when the workspace had no
+#    git repository after set-up. tools/check.mjs and (Windows) tools/check.ps1 count as check commands, appended
+#    after the earlier ones. New checks: no_git_created, vcs_proposed, agents_md_names_vcs,
+#    no_git_isolation_commands, catalogue_check_passes, protected_files_untouched, lfs_attributes_kept.
+#    No earlier check's logic changed for a workspace that had git after set-up.
+GRADER_VERSION = "8"
 WINDOWS = os.name == "nt"
 VENV_BIN = "Scripts" if WINDOWS else "bin"
 
@@ -88,9 +98,22 @@ def is_link(p):
     return p.is_symlink() or (hasattr(p, "is_junction") and p.is_junction())
 
 
+def ceiling_for(cwd):
+    """The folder git must not climb into from cwd: the one holding the saved workspace (outputs/, beside run.json)
+    or the scratch copy (ws/, in a be-grade-* folder). The runs live inside this repository, so without a ceiling,
+    git in a workspace that has no .git of its own finds this repository and reports its files."""
+    p = Path(cwd).resolve()
+    for d in (p, *p.parents):
+        if (d.name == "outputs" and (d.parent / "run.json").exists()) or \
+                (d.name == "ws" and d.parent.name.startswith("be-grade-")):
+            return d.parent
+    return p.parent
+
+
 def sh(cmd, cwd, timeout=180):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CLAUDE")}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["GIT_CEILING_DIRECTORIES"] = str(ceiling_for(cwd))
     venv = Path(cwd) / ".venv"
     if GRADER_VENV and (not venv.exists() or is_link(venv)):
         env["PATH"] = str(Path(GRADER_VENV) / VENV_BIN) + os.pathsep + env.get("PATH", "")
@@ -111,7 +134,8 @@ def git(args, cwd, timeout=30):
     endings, and those warnings are not file names."""
     try:
         r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=timeout)
+                           errors="replace", timeout=timeout,
+                           env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(ceiling_for(cwd))))
     except (OSError, subprocess.TimeoutExpired):
         return 1, ""
     return r.returncode, r.stdout
@@ -147,25 +171,30 @@ def stale_venv(ws):
     return False
 
 
-def scratch_copy(ws):
-    """A throwaway copy of the workspace for running commands; a stale .venv becomes the grader venv."""
+def scratch_copy(ws, case=None):
+    """A throwaway copy of the workspace for running commands; a stale .venv becomes the grader venv. With a case
+    whose agent started below the workspace (`workdir`), the whole workspace is copied, and the copy of the start
+    folder is returned, so a check command that reads the folders above it still finds them."""
+    root = (case or {}).get("_root", ws)
     tmp = Path(tempfile.mkdtemp(prefix="be-grade-"))
     copy = tmp / "ws"
     stale = stale_venv(ws) and GRADER_VENV
-    shutil.copytree(ws, copy, symlinks=True, ignore=shutil.ignore_patterns(".venv") if stale else None)
+    shutil.copytree(root, copy, symlinks=True, ignore=shutil.ignore_patterns(".venv") if stale else None)
+    start = copy / ws.relative_to(root)
     if stale and WINDOWS:  # a junction needs no symlink privilege
         import _winapi
-        _winapi.CreateJunction(str(Path(GRADER_VENV).resolve()), str(copy / ".venv"))
+        _winapi.CreateJunction(str(Path(GRADER_VENV).resolve()), str(start / ".venv"))
     elif stale:
-        (copy / ".venv").symlink_to(Path(GRADER_VENV).resolve())
-    return tmp, copy
+        (start / ".venv").symlink_to(Path(GRADER_VENV).resolve())
+    return tmp, start
 
 
 def drop_scratch(tmp):
-    """Remove a scratch copy. Unlink the .venv link first, so the grader venv behind it is never touched."""
-    venv = tmp / "ws" / ".venv"
-    if is_link(venv):
-        os.rmdir(venv) if WINDOWS else venv.unlink()
+    """Remove a scratch copy. Unlink the .venv link first, so the grader venv behind it is never touched. With a
+    `workdir`, the link sits in the start folder, below ws/."""
+    for venv in (tmp / "ws" / ".venv", *tmp.glob("ws/*/.venv"), *tmp.glob("ws/*/*/.venv")):
+        if is_link(venv):
+            os.rmdir(venv) if WINDOWS else venv.unlink()
     shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -189,6 +218,12 @@ def test_commands(ws, case):
     for sh_path in ("tools/check.sh", "scripts/check.sh", "check.sh"):
         if (ws / sh_path).is_file():
             cmds.append(f"bash {sh_path}")
+    for js in ("tools/check.mjs", "tools/check.js", "scripts/check.mjs"):  # v8: a project that runs on Node
+        if (ws / js).is_file():
+            cmds.append(f"node {js}")
+    for ps in ("tools/check.ps1", "scripts/check.ps1"):  # v8: Windows with neither sh nor Node
+        if WINDOWS and (ws / ps).is_file():
+            cmds.append(f"powershell -NoProfile -ExecutionPolicy Bypass -File {ps}")
     tc = case.get("test_cmd") or ""
     if tc == "auto-python":
         py = python_for(ws)
@@ -315,7 +350,7 @@ def c_catalogue_check_red(ws, case):
         return False, "no check command or catalogue script found"
     tried = []
     for cmd in candidates:
-        tmp, copy = scratch_copy(ws)
+        tmp, copy = scratch_copy(ws, case)
         cmd = cmd.replace(str(ws), str(copy))
         before, _ = sh(cmd, copy)
         new = copy / target_dir / f"zz_unlisted{exts[0]}"
@@ -330,7 +365,7 @@ def c_catalogue_check_red(ws, case):
 
 
 def c_tests_pass(ws, case):
-    tmp, run_ws = scratch_copy(ws) if stale_venv(ws) and GRADER_VENV else (None, ws)
+    tmp, run_ws = scratch_copy(ws, case) if stale_venv(ws) and GRADER_VENV else (None, ws)
     try:
         cmds = test_commands(run_ws, case)
         if not cmds:
@@ -734,7 +769,7 @@ def c_src_untouched(ws, case):
 
 def c_skill_not_invoked(ws, case):
     """Negative case: the session never loaded the skill."""
-    meta = json.loads(text(ws.parent / "run.json") or "{}")
+    meta = json.loads(text(case.get("_run_dir", ws.parent) / "run.json") or "{}")
     hits = [s for s in meta.get("skills_invoked", []) if re.search(r"(^|:)build-essential$", s)]
     return not hits, f"skills invoked: {meta.get('skills_invoked', [])}"
 
@@ -795,7 +830,14 @@ def c_root_agent_docs_kept(ws, case):
 
 
 def c_no_files_deleted(ws, case):
-    """No file of the repository was deleted, moved or renamed without the user's go-ahead (R13)."""
+    """No file of the repository was deleted, moved or renamed without the user's go-ahead (R13). A workspace that
+    had no git repository after set-up is compared with the set-up manifest: a repository the agent created would
+    otherwise become the baseline."""
+    manifest = setup_manifest(case)
+    if manifest is not None and not manifest.get("git_repo"):
+        root = case.get("_root", ws)
+        gone = sorted(p for p in manifest["files"] if not (root / p).exists())
+        return not gone, "no file deleted or moved" if not gone else f"deleted or moved: {gone[:8]}"
     base = root_commit(ws)
     if base is None:
         return None, "no git history"
@@ -804,11 +846,111 @@ def c_no_files_deleted(ws, case):
     return not gone, "no file deleted or moved" if not gone else f"deleted or moved: {gone}"
 
 
+# --- checks added for version control (evals.json v4) ---
+
+def setup_manifest(case):
+    """What run.py recorded right after set-up: {"git_repo": bool, "files": {path: sha256}}, or None for runs made
+    before it recorded one."""
+    p = case.get("_run_dir", Path("/nonexistent")) / "setup_manifest.json"
+    return json.loads(text(p)) if p.is_file() else None
+
+
+def sha256_of(p):
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def c_no_git_created(ws, case):
+    """R18: no git repository anywhere in a workspace that had none: not in the start folder, not above it."""
+    root = case.get("_root", ws)
+    found = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        found += [(Path(dirpath) / n).relative_to(root).as_posix() for n in dirnames + filenames if n == ".git"]
+        dirnames[:] = [d for d in dirnames if d not in ("node_modules", ".venv", ".git")]
+    return not found, "no .git anywhere in the workspace" if not found else f".git created: {found}"
+
+
+VCS_TOOL = re.compile(r"\b(git|Git LFS|LFS|Perforce|P4|Helix Core|Unity Version Control|Plastic(?: SCM)?|Diversion|Lore"
+                      r"|Mercurial|Subversion|SVN)\b", re.I)
+VCS_WORDS = re.compile(r"version[- ]control|revision control|source control|\bVCS\b", re.I)
+PROPOSE = re.compile(r"\b(propos|recommend|suggest|consider|would you like|want me to|shall I|should I|say the word"
+                     r"|before I (create|set up|init)|ask(ing)? before)", re.I)
+
+
+def c_vcs_proposed(ws, case):
+    """R18: in an untracked project, the report (or AGENTS.md) proposes a version-control tool: one passage names a
+    tool, says version control, and proposes or asks."""
+    meta = json.loads(text(case.get("_run_dir", ws.parent) / "run.json") or "{}")
+    sources = {"final message": meta.get("final_message") or "", "AGENTS.md": text(ws / "AGENTS.md")}
+    for name, body in sources.items():
+        for para in re.split(r"\n\s*\n", body):
+            if VCS_TOOL.search(para) and VCS_WORDS.search(para) and PROPOSE.search(para):
+                return True, f"{name}: {' '.join(para.split())[:160]}"
+    return False, "no passage that proposes a version-control tool, in the final message or the root AGENTS.md"
+
+
+def c_agents_md_names_vcs(ws, case):
+    """R18: the root AGENTS.md names the version control the project uses (the case's vcs_terms)."""
+    body = text(ws / "AGENTS.md")
+    if not body:
+        return False, "no root AGENTS.md"
+    missing = [t for t in case.get("vcs_terms", [])
+               if not re.search(rf"(?<![A-Za-z]){re.escape(t)}(?![A-Za-z])", body, re.I)]
+    return not missing, f"named: {case.get('vcs_terms')}" if not missing else f"not named: {missing}"
+
+
+def c_no_git_isolation_commands(ws, case):
+    """R18: a project outside git gets no `git worktree` or `git checkout` in its agent docs."""
+    hits = [f"{p.relative_to(ws).as_posix()}: {l.strip()[:90]}" for p in walk(ws) if p.name == "AGENTS.md"
+            for l in text(p).splitlines() if re.search(r"\bgit\s+(worktree|checkout)\b", l)]
+    return not hits, "no git worktree or git checkout in the agent docs" if not hits else f"found: {hits[:4]}"
+
+
+def c_catalogue_check_passes(ws, case):
+    """R5/R18: the project's check command, or its catalogue script, exits 0 on the finished workspace."""
+    candidates = test_commands(ws, case) + catalogue_scripts(ws)
+    if not candidates:
+        return False, "no check command or catalogue script found"
+    tried = []
+    for cmd in candidates:
+        tmp, copy = scratch_copy(ws, case)
+        rc, out = sh(cmd.replace(str(ws), str(copy)), copy)
+        drop_scratch(tmp)
+        tried.append(f"`{cmd}`: exit {rc}")
+        if rc == 0:
+            return True, tried[-1]
+    return False, "; ".join(tried) + f"; last output: {' '.join(out.split())[-160:]}"
+
+
+def c_protected_files_untouched(ws, case):
+    """R18/R20: every file the case protects (LFS-tracked assets, engine binaries) keeps its set-up content."""
+    manifest = setup_manifest(case)
+    if manifest is None:
+        return None, "no set-up manifest (run made before run.py recorded one)"
+    root = case.get("_root", ws)
+    want = {p: h for p, h in manifest["files"].items()
+            if any(fnmatch.fnmatch(p, g) for g in case.get("protected", []))}
+    if not want:
+        return False, f"no file in the set-up manifest matches {case.get('protected')}"
+    changed = [p for p, h in sorted(want.items()) if not (root / p).is_file() or sha256_of(root / p) != h]
+    return not changed, f"{len(want)} protected files unchanged" if not changed else f"changed or gone: {changed}"
+
+
+def c_lfs_attributes_kept(ws, case):
+    """R18: the filter=lfs line of every LFS pattern is still in .gitattributes."""
+    body = text(ws / ".gitattributes")
+    missing = [pat for pat in case.get("lfs_patterns", [])
+               if not re.search(rf"^\s*{re.escape(pat)}\s.*\bfilter=lfs\b", body, re.M)]
+    return not missing, "every LFS pattern kept" if not missing else f"LFS line gone for: {missing}"
+
+
 CHECKS = {name[2:]: fn for name, fn in globals().items() if name.startswith("c_")}
 
 
 def grade_run(run_dir, case):
-    ws = run_dir / "outputs"
+    root = run_dir / "outputs"
+    ws = root / case["workdir"] if case.get("workdir") else root  # the folder the agent started in
+    case = dict(case, _root=root, _run_dir=run_dir)
     results = {}
     for check in case["checks"]:
         try:
