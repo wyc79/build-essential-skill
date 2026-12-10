@@ -158,18 +158,18 @@ Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in th
 3. a no-skill baseline;
 4. the same cases with the skill.
 
-Results at Standard depth, round 3, for the 0.2.5 candidate, released as 0.3.0 with only the
-version line changed (2026-12-03):
-`claude-sonnet-5-5` on Claude Code 2.1.335 (native Windows), 8 cases (3 holdouts, 2
-negatives), 3 runs per case per arm:
+Results at Standard depth, round 4, for the 0.4.0 candidate (2026-12-10):
+`claude-sonnet-5-5` on Claude Code 2.1.336 (native Windows), 11 cases (4 holdouts, 2
+negatives, 3 on version control), 3 runs per case per arm. The baseline runs of the eight
+earlier cases are round 1's, on Claude Code 2.1.335.
 
 | | Without the skill | With it |
 |---|---|---|
-| Deterministic checks | 121/234 | 231/234 |
-| Blinded judge's assertions | 43/93 | 91/93 |
-| Judge's preference, 24 pairs | never | the skill's output in 19; a tie in 5 |
+| Deterministic checks | 187/345 | 345/345 |
+| Blinded judge's assertions | 53/129 | 128/129 |
+| Judge's preference, 33 pairs | once | the skill's output in 31; a tie in 1 |
 | Loads when it should, and only then: 20 requests, 3 runs each | | 20/20 alone; 20/20 with 5 neighbouring skills installed |
-| Cost per trial | $0.092 | $0.236 (about 2.6×) |
+| Cost per trial | $0.136 | $0.373 (about 2.7×) |
 | skills-ref reference validator | | valid |
 
 **How triggering was tested.**
@@ -193,24 +193,28 @@ negatives), 3 runs per case per arm:
 - **When it ran.** These runs were made on the 0.2.3 candidate. An agent chooses a skill by
   its description, which has not changed since.
 
-**Verdict: release.** Every item of the release gate holds:
+**Every acceptance criterion holds:**
 
-- Every run with the skill passes every dev-case check the baseline fails.
+- Every run with the skill passes every check.
 - No holdout regresses.
 - The two negative cases leave the repository alone.
+- In the version-control cases, no repository is created where there was none, and no
+  LFS-tracked file or engine binary changes. Without the skill, the untracked project got
+  `git init` unasked in every run. With it, the agent proposed git with LFS and created
+  nothing.
 
-The 3 failed checks with the skill are a regression test that neither arm writes in the
-small bug-fix case, by design. There is no earlier release to compare with. Against the
-previous candidate, the skill passed 231 checks to 227, and the judge preferred it in 7
-pairs and the previous candidate in 4. Details, all three rounds, and what still fails are
-in [evals/results/summary.md](evals/results/summary.md).
+**Against 0.3.0, on the same eight cases,** checks rose from 231 to 234 of 234, and judged
+assertions from 91 to 92 of 93. Cost per trial rose from $0.236 to $0.364. Part of that
+rise comes from the newer Claude Code: in the cases that never load the skill, cost rose
+too. Details, all four rounds, and what still fails are in
+[evals/results/summary.md](evals/results/summary.md).
 
 ## Known limitations
 
-- **0.4.0 is not evaluated yet.** The results above are for 0.3.0. 0.4.0 adds version-control
-  detection, UEFN rules and the Python probe. Its unit tests pass. The three new eval cases
-  (an untracked Godot project, a Lore project marked above the working folder, git with LFS)
-  and the re-run of the existing cases are waiting for a paid run.
+- **0.4.0 costs more per set-up than 0.3.0:** $0.36 against $0.24 per run on the evaluation's
+  cases. Part of the rise is Claude Code's own; how much was not measured.
+- **The final report is usually prose.** The labelled lines of the report template in
+  `SKILL.md` appear in 1 of 27 runs; the others report in prose.
 - **Version control beyond the table is detected, not driven.** Jujutsu, Sapling, Fossil,
   Bazaar, Darcs and Pijul are recognised by their markers. Their commands are not in the
   verb table; the agent reads the tool's help and asks before writing history.

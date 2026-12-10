@@ -213,6 +213,18 @@ the gate.
        `--ext` and `--list-ext`, counts `.verse` as code, and skips Unreal's engine files.
        `with_python.sh` and `with_python.mjs` are the probe.
      - **Unit tests:** 32 to 70.
+- **2026-12-10, round 4**: the owner approved the run of the 0.4.0 candidate (the eight cases
+  with the skill, both arms of the three new ones, and the judge against A). No criterion
+  changed. During the round:
+  - **grader v9**: `vcs_proposed` failed two runs that proposed git, because the words
+    "version control" stood in an earlier paragraph. v9 also takes a repository, `git init`
+    or a worktree as that context. Both arms were re-graded;
+  - **runner**: `--keep-finished` re-runs only failed slots, after three trials hit an API
+    overload;
+  - **judge preparation**: the empty skill folder the runner leaves behind is no longer shown
+    to the judge.
+
+  Spend passed the $60 cap recorded in round 3. The owner was told, and approved the judge.
 
 ## Non-goals
 

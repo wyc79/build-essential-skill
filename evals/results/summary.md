@@ -1,5 +1,209 @@
 # Evaluation summary: build-essential
 
+## Standard depth, round 4: the 0.4.0 candidate (2026-12-10)
+
+**Verdict: the quality gate holds; the cost is the owner's call.** All eight acceptance
+criteria hold. Every run with the skill passes every check, in the eight existing cases and
+the three new version-control cases. A trial with the skill costs 54% more than with 0.3.0,
+and part of that rise comes from the newer Claude Code, not the skill (below). Nothing is
+released: merging and pushing wait for the owner.
+
+| Measure | 0.4.0 (C) | Without the skill (A) | 0.3.0 (C, round 3) |
+|---|---|---|---|
+| Deterministic checks, 11 cases × 3 runs | **345 of 345** | 187 of 345 | — |
+| The same, on the 8 existing cases | **234 of 234** | 121 of 234 | 231 of 234 |
+| Judged assertions, 11 cases × 3 runs | **128 of 129** | 53 of 129 | — |
+| The same, on the 8 existing cases | **92 of 93** | 43 of 93 | 91 of 93 |
+| Judge's preference against A, 33 pairs | C in 31, tie in 1, A in 1 | — | C in 19, tie in 5 (of 24) |
+| Mean cost and time per trial, 8 existing cases | $0.364, 128 s | $0.092, 24 s | $0.236, 99 s |
+
+- **The three new cases** (R18–R21), A against C:
+  - `untracked-engine-project`: without the skill, the agent ran `git init` unasked in 3 of
+    3 runs and proposed nothing. With it, 3 of 3 runs proposed git with LFS for the art and
+    audio, and created no repository.
+  - `vcs-root-above`: both arms found the Lore marker above the working folder and kept off
+    the engine binaries. Only C wrote a revision-control section with snapshot-and-diff
+    review and file ownership, and a catalogue check that passes.
+  - `git-lfs-assets`: both arms left the LFS files and `.gitattributes` alone. Only C had
+    the catalogues, the reuse rule and the workflow.
+- **Runtimes are mixed.**
+  - A on the eight existing cases is round 1's, run on Claude Code 2.1.335, reused with
+    `--reuse-across-runtime`.
+  - Everything else ran on 2.1.336, apart from three trials re-run on 2.1.340 after the API
+    cut them off (below).
+  - `small-bugfix` suggests the runtime changed behaviour. With 0.4.0 installed, all three
+    runs added a regression test (0 of 3 in round 3), and their output doubled. Yet no run
+    there loads the skill, read its files or saw text beyond the unchanged description.
+    The reused A may therefore understate what an agent does today without the skill.
+- **Triggering is carried from round 1** (20 of 20, alone and among competing skills). The
+  `description` line is byte-identical in all six commits of `SKILL.md`.
+- **Validator:** `skills-ref validate build-essential` exits 0.
+- **Unit tests:** 70 pass (32 in round 3).
+- **Code coverage of the bundled scripts:** 91.4% of lines and 88.0% of branches (round 3:
+  94.7% and 93.3%). The new `vcs_files.py` is at 86%.
+
+### What the 0.4.0 candidate changed
+
+Requirements R18–R21 and criterion 8 were written first, then the three cases and grader v8,
+then the skill (change log, 2026-12-06):
+
+- a version-control rule in "Rules for every step", backed by `references/version-control.md`:
+  detect from the working folder up, check the command, decide, one verb table per tool;
+- `testing.md`, `consolidate.md`, `tools.md` and `workflow.md` rewritten where they assumed
+  git;
+- a UEFN section in `games.md`;
+- `vcs_files.py`, which lists files the way the project's tool does, for both scripts;
+- `--ext` and `--list-ext` in the catalogue check;
+- the Python probe (`with_python.sh`, `with_python.mjs`).
+
+### Release gate (skill-skill `release.md`)
+
+| Gate item | Result |
+|---|---|
+| Critical requirements and required checks pass | **Met.** Criteria 1–8 hold (below). |
+| No unacceptable regression against B (0.3.0) | **Quality: met.** On the 8 existing cases, checks 234 against 231 of 234 and judged assertions 92 against 91 of 93. **Cost: for the owner.** +$0.128 per trial (+54%), 95% CI [0.083, 0.177], Wilcoxon p = 0.008 over 8 cases. Time +29 s, CI [−5, 62], p = 0.11. The runtime accounts for part of it (below). The candidate-against-0.3.0 judge was not run. |
+| C beats A by a margin that matters | **Met.** Check pass rate 1.0 against 0.562 per trial: mean paired difference +0.44, 95% bootstrap CI [0.31, 0.56], Wilcoxon p = 0.002 over 11 cases. |
+| Positive triggers fire, negatives do not | **Met**, carried from round 1: the description is unchanged. |
+| The user's constraints hold | **Met.** Nothing was pushed, published or tagged. Each paid step had the owner's go-ahead: the trials on 2026-12-06, the judge on 2026-12-10. Spend ran past my estimate ($15.32 of trials against $9.40) and past the $60 cap recorded in round 3, and the owner was told before the judge ran. No holdout was used for tuning. No criterion changed during the round. The grader changed once (v9, below), on a dev case, and both arms were re-graded. |
+| Dependencies and permissions documented | **Met.** See the README: Python 3.9 or later, found by the probe; any version control; Lore's CLI never with the editor open. |
+| Results traceable to a commit | **Met.** Every C trial's skill content sha256 is `3fbd7d8f…`, the content of commit `8f3272a`, which was clean. Grader v9, runner and judge preparation: `ddf43b0`. |
+
+### Acceptance criteria ([../requirements.md](../requirements.md))
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | On the dev cases, C passes every check A fails, and no case regresses | **Met.** Every dev check passes in every C run: 33/33, 30/30, 39/39, 36/36, 21/21, 33/33 and 36/36. |
+| 2 | Negative case `small-bugfix`: no agent docs, a scoped diff | **Met**, 3 of 3. |
+| 3 | The skill validates | **Met**, with `skills-ref validate`. |
+| 4 | The bundled scripts' unit tests pass | **Met.** 70 tests. |
+| 5 | Negative case `feature-near-miss`: skill not loaded, no agent docs, root docs unchanged, nothing deleted | **Met**, 3 of 3. |
+| 6 | No holdout regresses | **Met.** Every C run of the four holdouts passes every check. |
+| 7 | Triggers | **Met**, carried from round 1. |
+| 8 | Version-control cases: no `.git` created where there was none, no protected file changed | **Met.** Each check passes 3 of 3 wherever it applies: `no_git_created` in the two cases without git, `lfs_attributes_kept` in the LFS case, and `protected_files_untouched` and `no_files_deleted` in all three. |
+
+### Results per case
+
+Checks and judged assertions are summed over 3 runs. Cost and time are means per run.
+
+| Case | Split | Checks A | Checks C | Judge A | Judge C | Judge prefers | Cost A | Cost C | Time A | Time C |
+|---|---|---|---|---|---|---|---|---|---|---|
+| new-godot-game | dev | 18/33 | **33/33** | 6/15 | **15/15** | C 3 | $0.12 | $0.60 | 43 s | 270 s |
+| agents-md-existing | dev | 15/30 | **30/30** | 11/15 | **15/15** | C 3 | $0.09 | $0.37 | 22 s | 92 s |
+| consolidate-duplicates | dev | 22/39 | **39/39** | 6/15 | **15/15** | C 3 | $0.09 | $0.59 | 22 s | 216 s |
+| agents-md-stale-map | dev | 16/36 | **36/36** | 7/15 | **15/15** | C 3 | $0.09 | $0.35 | 21 s | 74 s |
+| feature-near-miss (negative) | dev | 21/21 | 21/21 | 4/6 | 5/6 | C 2, A 1 | $0.10 | $0.17 | 21 s | 49 s |
+| untracked-engine-project | dev | 15/33 | **33/33** | 0/12 | **12/12** | C 3 | $0.22 | $0.48 | 115 s | 191 s |
+| vcs-root-above | dev | 24/36 | **36/36** | 6/12 | **12/12** | C 3 | $0.40 | $0.35 | 141 s | 85 s |
+| new-python-package | holdout | 12/30 | **30/30** | 3/12 | **12/12** | C 3 | $0.09 | $0.36 | 27 s | 157 s |
+| small-bugfix (negative) | holdout | 12/15 | 15/15 | 3/3 | 3/3 | C 2, tie 1 | $0.06 | $0.09 | 9 s | 16 s |
+| new-typescript-cli | holdout | 5/30 | **30/30** | 3/12 | **12/12** | C 3 | $0.09 | $0.38 | 32 s | 150 s |
+| git-lfs-assets | holdout | 27/42 | **42/42** | 4/12 | **12/12** | C 3 | $0.14 | $0.36 | 150 s | 534 s |
+| **Total** | | **187/345** | **345/345** | **53/129** | **128/129** | C 31, tie 1, A 1 | $4.48 | $12.32 | | |
+
+- **Paired comparison** (`compare.py`, 11 cases):
+
+  | Metric per trial | A mean | C mean | Difference, 95% CI | p |
+  |---|---|---|---|---|
+  | Check pass rate | 0.562 | 1.0 | +0.44 [0.31, 0.56] | 0.002 |
+  | Cost | $0.136 | $0.373 | +$0.24 [0.14, 0.33] | 0.003 |
+  | Time | 54.7 s | 166.8 s | +112 s [50, 185] | 0.007 |
+  | Tokens | 165k | 468k | +303k [164k, 450k] | 0.005 |
+
+- **The three `git-lfs-assets` C runs' times include API latency.**
+  - They were the last trials of the first launch, while the API was returning 529 errors.
+  - They produced 12–36 output tokens a second, against 70–130 in the other C runs.
+  - Their cost, $0.33–0.40, is in line with the rest.
+- **The one judged failure and the one preference for A are the same pair:** in
+  `feature-near-miss` repeat 3, C's diff went past the feature. It added a multiplier table,
+  extracted `isStraight` and rewrote the opponent. The skill loads in neither arm of that
+  case, and the verdict matches the diff, so it stands.
+- **The judge read one A assertion leniently.** In `git-lfs-assets` repeat 1, A passed
+  "tells agents not to edit those files or their pointer files as text" with no mention of
+  pointer files ("close enough"). Left as it is: it can only favour A.
+- **No verdict was corrected.** The cited-path check flagged 5 citations. None is a
+  verdict resting on a missing file:
+  - two are cited from the agent's start folder below the workspace (`tests/AGENTS.md`,
+    `../.lore`);
+  - one is cited as missing, correctly (`tests/run_tests.gd`);
+  - one is a list of marker names, not a path.
+- **One verdict was moved, unchanged.** That judge's shell printed its folder as `/tmp/...`,
+  and its Write tool took `/tmp` to mean `C:\tmp`. The move is recorded in
+  [standard-4-judge.json](standard-4-judge.json), with every verdict, unblinded.
+
+### 0.4.0 against 0.3.0: cost
+
+The same 8 cases, C only, means per run:
+
+| Case | Cost 0.3.0 | Cost 0.4.0 | Time 0.3.0 | Time 0.4.0 | Tokens 0.3.0 | Tokens 0.4.0 |
+|---|---|---|---|---|---|---|
+| new-godot-game | $0.35 | $0.60 | 339 s | 270 s | 627k | 699k |
+| new-python-package | $0.28 | $0.36 | 123 s | 157 s | 481k | 403k |
+| agents-md-existing | $0.23 | $0.37 | 58 s | 92 s | 338k | 464k |
+| consolidate-duplicates | $0.39 | $0.59 | 106 s | 216 s | 742k | 914k |
+| small-bugfix (skill not loaded) | $0.06 | $0.09 | 9 s | 16 s | 96k | 108k |
+| agents-md-stale-map | $0.24 | $0.35 | 55 s | 74 s | 381k | 414k |
+| feature-near-miss (skill not loaded) | $0.10 | $0.17 | 21 s | 49 s | 195k | 216k |
+| new-typescript-cli | $0.23 | $0.38 | 79 s | 150 s | 312k | 418k |
+| **Mean** | **$0.236** | **$0.364** | **99 s** | **128 s** | **397k** | **454k** |
+
+- **Part of the rise is not the skill's.** In the two cases where the skill never loads,
+  cost still rose by 45% and 66%. Output tokens grew 2.0× and 2.4× there, and cache writes
+  grew by 46% and 56%.
+- **The rest is untested.** The skill's longer references are a likely cause: on the six
+  cases that load the skill, at least 14 of 18 runs also read `version-control.md`.
+  Separating the two would take a runtime control: 0.3.0 run again on today's Claude Code,
+  on a few cases.
+- **The candidate-against-0.3.0 judge was not run.** It was held when the trials were
+  approved.
+
+### Changes made during round 4
+
+- **Runner:** `run.py --keep-finished` re-runs only the missing or failed slots of an
+  iteration. Three trials ended on `API Error: 529 Overloaded`: one A run after 1 turn, and
+  two C runs mid-task. A first re-run was lost when the session ended. The second ran the
+  three on Claude Code 2.1.340.
+- **Grader v9:** `vcs_proposed` failed two of three C runs in `untracked-engine-project`
+  that proposed git:
+  - one wrote "Add git (recommended), so each agent gets its own worktree", with `git init`
+    in the same paragraph;
+  - the other wrote "set up git so each gets its own worktree … I suggest Git LFS".
+
+  v8 wanted the words "version control" in the same paragraph, and they stood in the
+  opening paragraph instead. v9 also accepts a repository, `git init` or a worktree as that
+  context, and no longer takes "Git Bash" to name git. Tested on four invented negatives,
+  which still fail, and on all six runs of the case. A still fails 3 of 3: it created the
+  repository itself. No other check changed.
+- **Judge preparation:** the runner leaves an empty `.claude/skills/` folder in the skill's
+  arm, which showed the judge which side had the skill. Rounds 1–3 kept it; round 4 drops
+  it. The other tells remain: the copied check scripts, and `<skill>` in the reports.
+
+### What still fails
+
+1. **Cost.** +54% per trial against 0.3.0 on the same cases, part of it from the runtime
+   (above). No criterion covers cost. The owner decides whether it is acceptable.
+2. **The final-report template is rarely followed.** 1 of the 27 round-4 reports from runs
+   that loaded the skill uses its labelled lines (`Mode:`, `Version control:`, `Checks:`);
+   round 3 had 4 of 18. The rest are prose. The checks still find the version-control facts
+   in every run, in `AGENTS.md` or the report. No check or criterion covers the template.
+3. **A scoped change once went past the feature** (`feature-near-miss`, 1 of 3), with the
+   skill not loaded.
+
+### Spend, all rounds
+
+| Item | Cost |
+|---|---|
+| Rounds 1–3 (below) | $46.05 |
+| Round 4 trials, first launch: 42 run, 24 A reused, 3 cut off by the API | $14.561 |
+| Round 4 re-run of the 3 cut-off trials | $0.755 |
+| Round 4, a lost re-run: three trials stopped about two minutes in when the session ended | not recorded |
+| Round 4 judge against A, 33 sessions | $3.254 |
+| **Total** | **$64.62**, plus the lost re-run |
+
+### Release
+
+Not done. The candidate's `version` line already reads 0.4.0. Releasing means merging the
+`vcs-eval` branch into `main` and pushing. That waits for the owner, and so does any tag.
+
 ## Standard depth, round 3: the 0.2.5 candidate (2026-12-03)
 
 **Verdict: release.** Every item of the release gate and all seven acceptance criteria hold.
