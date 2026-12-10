@@ -158,7 +158,8 @@ Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in th
 3. a no-skill baseline;
 4. the same cases with the skill.
 
-Results at Standard depth, round 4, for the 0.4.0 candidate (2026-12-10):
+Results at Standard depth, round 4, for the 0.4.0 candidate, released unchanged as 0.4.0
+(2026-12-10):
 `claude-sonnet-5-5` on Claude Code 2.1.336 (native Windows), 11 cases (4 holdouts, 2
 negatives, 3 on version control), 3 runs per case per arm. The baseline runs of the eight
 earlier cases are round 1's, on Claude Code 2.1.335.

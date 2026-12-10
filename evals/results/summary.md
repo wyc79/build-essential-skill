@@ -5,8 +5,8 @@
 **Verdict: the quality gate holds; the cost is the owner's call.** All eight acceptance
 criteria hold. Every run with the skill passes every check, in the eight existing cases and
 the three new version-control cases. A trial with the skill costs 54% more than with 0.3.0,
-and part of that rise comes from the newer Claude Code, not the skill (below). Nothing is
-released: merging and pushing wait for the owner.
+and part of that rise comes from the newer Claude Code, not the skill (below). The owner
+went ahead, and it was released as 0.4.0 unchanged from the tested content.
 
 | Measure | 0.4.0 (C) | Without the skill (A) | 0.3.0 (C, round 3) |
 |---|---|---|---|
@@ -201,8 +201,9 @@ The same 8 cases, C only, means per run:
 
 ### Release
 
-Not done. The candidate's `version` line already reads 0.4.0. Releasing means merging the
-`vcs-eval` branch into `main` and pushing. That waits for the owner, and so does any tag.
+With the owner's go-ahead, the `vcs-eval` branch was merged into `main` and pushed on
+2026-12-10. The candidate's `version` line already read 0.4.0, so the release is the tested
+content (`3fbd7d8f…`, commit `8f3272a`) unchanged. No tag was made.
 
 ## Standard depth, round 3: the 0.2.5 candidate (2026-12-03)
 
