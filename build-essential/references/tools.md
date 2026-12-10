@@ -72,7 +72,8 @@ Renames, boilerplate and first-pass summaries of large files can go to a cheaper
 such as `claude -p` on a cheaper model.
 
 - Give it self-contained tasks.
-- Hand it only files tracked in git, and never private data.
+- Hand it only files the project's version control tracks (with none, files the owner named),
+  and never private data.
 - Review its diff, and check every number it quotes against the source.
 
 Judgement across files (duplication, design, ownership) stays with the main agent.

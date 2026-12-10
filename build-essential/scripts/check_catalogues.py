@@ -6,64 +6,62 @@ Fails (exit 1) when:
   - a file is not named, as a backticked path relative to the catalogue, in its nearest catalogue;
   - a backticked path in a catalogue does not exist;
   - a backticked path or link in the root AGENTS.md does not exist, even one named to say it is
-    gone (build output, git-ignored files and paths outside the repository are skipped);
+    gone (build output, files the version control ignores and paths outside the project are skipped);
   - a catalogue lacks front matter `name`, `description` and `depends`, or is over --max-lines;
   - a catalogue is not linked from the root AGENTS.md;
   - a CLAUDE.md with an `@AGENTS.md` line is missing beside the root AGENTS.md or a catalogue.
 
 A catalogue whose front matter says `scope: shallow` names only its direct children (files,
 and sub-folders written with a trailing slash), for folders of fixtures or assets.
-Files come from `git ls-files` when the root is a git repository, otherwise from a walk.
+Code files are those with an extension in CODE_EXT (print them with --list-ext); add a
+language's extension with --ext. Files come from vcs_files.py, which must sit beside this
+script: `git ls-files` under git, otherwise a walk that honours the tool's ignore files.
 
-Usage: python3 check_catalogues.py [--root .] [--max-lines 60] [--no-claude-md]
-                                   [--ignore-dir NAME ...] [--ignore-file GLOB ...]
+Usage: python3 check_catalogues.py [--root .] [--max-lines 60] [--no-claude-md] [--ext EXT ...]
+                                   [--ignore-dir NAME ...] [--ignore-file GLOB ...] [--list-ext]
 """
 import argparse
 import fnmatch
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path, PurePosixPath
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import vcs_files
+except ImportError:
+    sys.exit("check_catalogues.py needs vcs_files.py beside it: copy both from the skill's scripts/ folder.")
 
 CODE_EXT = {
     ".py", ".pyi", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx", ".vue", ".svelte",
     ".go", ".rs", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".m", ".mm", ".cs", ".java",
     ".kt", ".kts", ".swift", ".rb", ".php", ".lua", ".gd", ".gdshader", ".shader", ".hlsl",
     ".glsl", ".sh", ".ps1", ".zig", ".dart", ".scala", ".ex", ".exs", ".erl", ".hs", ".ml", ".jl", ".r",
+    ".verse",
 }
 PATH_EXT = CODE_EXT | {
     ".md", ".txt", ".json", ".jsonl", ".toml", ".yaml", ".yml", ".ini", ".cfg", ".lock", ".csv", ".tsv",
     ".html", ".css", ".scss", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".tex", ".bib",
     ".cls", ".sty", ".xml", ".sql", ".proto", ".cmake", ".mk", ".gradle", ".sln", ".csproj", ".asmdef",
     ".unity", ".prefab", ".asset", ".tscn", ".tres", ".godot", ".wav", ".ogg", ".mp3", ".ttf", ".env",
+    ".uasset", ".umap",
 }
 IGNORE_DIRS = {
-    ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build",
+    "node_modules", ".venv", "venv", "env", "__pycache__", "dist", "build",
     "out", "target", "coverage", "vendor", "third_party", "external", "ThirdParty", "addons", "Plugins",
     ".godot", "Library", "Temp",
     "Logs", "obj", "bin", "UserSettings", ".idea", ".vscode", ".claude", ".pytest_cache",
     ".mypy_cache", ".ruff_cache", ".next", ".turbo", ".gradle",
-}
-IGNORE_FILES = ["AGENTS.md", "CLAUDE.md", "*.meta", "*.uid", "*.import", "*.pyc", ".DS_Store", ".gitkeep"]
+    # Unreal: generated folders, and the editor's one-file-per-actor folders (engine-owned binaries).
+    "Intermediate", "Saved", "DerivedDataCache", "__ExternalActors__", "__ExternalObjects__",
+} | vcs_files.VCS_DIRS
+IGNORE_FILES = ["AGENTS.md", "CLAUDE.md", "*.meta", "*.uid", "*.import", "*.pyc", ".DS_Store", ".gitkeep",
+                "*.uasset", "*.umap"]
 BACKTICK = re.compile(r"`([^`\n]+)`")
 LINK = re.compile(r"\]\(([^)\s#]+)\)")
 FRONT = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 
 
-def list_files(root, ignore_dirs):
-    try:
-        out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                             cwd=root, capture_output=True, check=True).stdout.decode("utf-8", "replace")
-        files = [PurePosixPath(p) for p in out.split("\0") if p]
-        files = [p for p in files if (root / p).is_file()]  # skip deleted-but-staged and submodules
-    except (OSError, subprocess.CalledProcessError):
-        files = []
-        for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = [d for d in dirnames if d not in ignore_dirs]
-            rel = Path(dirpath).relative_to(root)
-            files += [PurePosixPath(rel.as_posix()) / f for f in filenames]
-    return sorted(p for p in files if not any(part in ignore_dirs for part in p.parts[:-1]))
 
 
 def front_matter(text):
@@ -86,47 +84,43 @@ def is_import(path):
     return "@AGENTS.md" in lines or "@./AGENTS.md" in lines
 
 
-def looks_like_path(token):
+def looks_like_path(token, path_ext=PATH_EXT):
     """A backticked token that names a file or folder, not a command, package, symbol or URL."""
     if re.search(r"[\s*?<>(){}\[\]=,|;$!#\"':]", token) or token.startswith(("@", "-", "http")):
         return False
-    return "/" in token or PurePosixPath(token).suffix.lower() in PATH_EXT
+    return "/" in token or PurePosixPath(token).suffix.lower() in path_ext
 
 
-def git_ignored(root, rel):
-    try:
-        return subprocess.run(["git", "check-ignore", "-q", "--no-index", rel], cwd=root,
-                              capture_output=True, check=False).returncode == 0
-    except OSError:
-        return False
-
-
-def root_dead_paths(root, text, files, ignore_dirs):
-    """Backticked paths and link targets in the root AGENTS.md that do not exist in the repository."""
+def root_dead_paths(root, text, lst, ignore_dirs, path_ext=PATH_EXT):
+    """Backticked paths and link targets in the root AGENTS.md that do not exist in the project."""
+    files = lst.files
     known = {str(f) for f in files} | {str(d) for f in files for d in f.parents if str(d) != "."}
     dead = []
     for tok in sorted(set(BACKTICK.findall(text)) | set(LINK.findall(text))):
-        if not looks_like_path(tok) or tok.startswith(("~", "/", "\\")):
-            continue  # a command, symbol or URL, or a path outside the repository
+        if not looks_like_path(tok, path_ext) or tok.startswith(("~", "/", "\\")):
+            continue  # a command, symbol or URL, or a path outside the project
         t = (tok[2:] if tok.startswith("./") else tok).rstrip("/")
         parts = PurePosixPath(t).parts
         if not parts or any(part in ignore_dirs for part in parts):
             continue  # build output and caches need not exist in a fresh clone
-        if not (tok.endswith("/") or PurePosixPath(t).suffix.lower() in PATH_EXT or (root / parts[0]).exists()):
+        if not (tok.endswith("/") or PurePosixPath(t).suffix.lower() in path_ext or (root / parts[0]).exists()):
             continue  # `owner/repo` and the like: no extension, no trailing slash, nothing of that name here
-        if (root / t).exists() or any(k == t or k.endswith("/" + t) for k in known) or git_ignored(root, t):
+        if (root / t).exists() or any(k == t or k.endswith("/" + t) for k in known) or \
+                vcs_files.is_ignored(lst, root, t, tok.endswith("/")):
             continue
         dead.append(tok)
     return dead
 
 
-def check(root, max_lines=60, claude_md=True, ignore_dirs=IGNORE_DIRS, ignore_files=IGNORE_FILES):
+def check(root, max_lines=60, claude_md=True, ignore_dirs=IGNORE_DIRS, ignore_files=IGNORE_FILES,
+          code_ext=CODE_EXT):
     """Return (problems, catalogue count, file count)."""
     root = Path(root).resolve()
     problems = []
-    files = [f for f in list_files(root, ignore_dirs)
-             if not any(fnmatch.fnmatch(f.name, g) for g in ignore_files)]
-    cat_dirs = sorted({PurePosixPath(p.parent) for p in list_files(root, ignore_dirs)
+    path_ext = PATH_EXT | set(code_ext)
+    lst = vcs_files.listing(root, ignore_dirs)
+    files = [f for f in lst.files if not any(fnmatch.fnmatch(f.name, g) for g in ignore_files)]
+    cat_dirs = sorted({PurePosixPath(p.parent) for p in lst.files
                        if p.name == "AGENTS.md" and str(p.parent) != "."})
     root_agents = root / "AGENTS.md"
     root_text = root_agents.read_text(encoding="utf-8", errors="replace") if root_agents.is_file() else ""
@@ -134,7 +128,7 @@ def check(root, max_lines=60, claude_md=True, ignore_dirs=IGNORE_DIRS, ignore_fi
         problems.append("AGENTS.md: missing at the repository root")
     elif claude_md and not is_import(root / "CLAUDE.md"):
         problems.append("CLAUDE.md: missing at the root, or has no `@AGENTS.md` line")
-    for tok in root_dead_paths(root, root_text, list_files(root, ignore_dirs), ignore_dirs):
+    for tok in root_dead_paths(root, root_text, lst, ignore_dirs, path_ext):
         problems.append(f"AGENTS.md: names `{tok}`, which does not exist")
 
     shallow = set()
@@ -160,7 +154,7 @@ def check(root, max_lines=60, claude_md=True, ignore_dirs=IGNORE_DIRS, ignore_fi
         tokens = set(BACKTICK.findall(text))
         all_under = [str(f) for f in files if str(f).startswith(f"{d}/")] + \
                     [str(p) for p in {f.parent for f in files if str(f).startswith(f"{d}/")}]
-        for tok in sorted(t for t in tokens if looks_like_path(t)):
+        for tok in sorted(t for t in tokens if looks_like_path(t, path_ext)):
             t = tok.rstrip("/")
             if not ((root / d / t).exists() or (root / t).exists() or any(u.endswith("/" + t) for u in all_under)):
                 problems.append(f"{rel}: names `{tok}`, which does not exist")
@@ -175,7 +169,7 @@ def check(root, max_lines=60, claude_md=True, ignore_dirs=IGNORE_DIRS, ignore_fi
     for f in files:
         d = owner(f)
         if d is None:
-            if f.suffix in CODE_EXT and len(f.parts) > 1:
+            if f.suffix.lower() in code_ext and len(f.parts) > 1:
                 uncatalogued.setdefault(str(f.parent), []).append(f.name)
             continue
         if d not in named_cache:
@@ -202,13 +196,20 @@ def main(argv=None):
     ap.add_argument("--no-claude-md", action="store_true", help="do not require CLAUDE.md beside each AGENTS.md")
     ap.add_argument("--ignore-dir", nargs="*", default=[], help="extra folder names to skip")
     ap.add_argument("--ignore-file", nargs="*", default=[], help="extra file globs to skip")
+    ap.add_argument("--ext", nargs="*", default=[], help="extra code file extensions, such as .verse or .usf")
+    ap.add_argument("--list-ext", action="store_true", help="print the code file extensions and exit")
     a = ap.parse_args(argv)
+    code_ext = CODE_EXT | {e.lower() if e.startswith(".") else "." + e.lower() for e in a.ext}
+    if a.list_ext:
+        print(" ".join(sorted(code_ext)))
+        return 0
     problems, n_cat, n_files = check(a.root, a.max_lines, not a.no_claude_md,
-                                     IGNORE_DIRS | set(a.ignore_dir), IGNORE_FILES + a.ignore_file)
+                                     IGNORE_DIRS | set(a.ignore_dir), IGNORE_FILES + a.ignore_file, code_ext)
     for p in problems:
         print(p)
     if problems:
-        print(f"\n{len(problems)} catalogue problem(s). Fix the catalogue in the same commit as the file change.")
+        print(f"\n{len(problems)} catalogue problem(s). Fix the catalogue in the same change as the file change "
+              "(the same commit, changelist or check-in).")
         return 1
     print(f"catalogues ok: {n_cat} catalogues, {n_files} files")
     return 0

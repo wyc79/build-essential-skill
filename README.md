@@ -37,11 +37,12 @@ Two more facts surprised us:
 
 | Piece | What it is |
 |---|---|
-| Root `AGENTS.md` | At most 120 lines: what the project is; the check and real-test commands; an index of the folder catalogues; the dependency direction; the rules for reusing code and for tests; what never to do without asking |
+| Root `AGENTS.md` | At most 120 lines: what the project is; the check and real-test commands; the version control and who does what in it; an index of the folder catalogues; the dependency direction; the rules for reusing code and for tests; what never to do without asking |
+| Version control, found and not assumed | The project's own tool, found by its marker in the folder or any folder above it: git (and LFS), Perforce, Subversion, Mercurial, Unity Version Control, Lore (UEFN), Diversion and others. A short `## Revision control` section says what agents may run, what only you do (push, submit, check in), and how parallel work is kept apart. It never runs `git init` or proposes a second tool; with no tool, it proposes one and asks. |
 | `CLAUDE.md` | One line, `@AGENTS.md`, beside every `AGENTS.md`, so Claude Code loads it |
-| Folder catalogues | An `AGENTS.md` of at most 60 lines per code folder. It says what the folder owns, where each file and its main functions are, what it may depend on, how to test it, and the rules for changing it. Updated in the same commit as the files. |
-| Catalogue check | [`check_catalogues.py`](build-essential/scripts/check_catalogues.py), wired into the project's check command. It fails when a file is missing from its catalogue, a path named in a catalogue or the root `AGENTS.md` is gone, a catalogue is too long or not indexed, or a code folder has none. Shown failing once before it counts. |
-| Check and real-test commands | One command for types, lint, format, unit tests and the catalogue check. One that builds what ships and runs it the way a user would. Tools are picked per ecosystem: TS, Python, C/C++, C#/Unity, Godot, Rust, Go. |
+| Folder catalogues | An `AGENTS.md` of at most 60 lines per code folder. It says what the folder owns, where each file and its main functions are, what it may depend on, how to test it, and the rules for changing it. Updated in the same change (commit, changelist or check-in) as the files. |
+| Catalogue check | [`check_catalogues.py`](build-essential/scripts/check_catalogues.py), with [`vcs_files.py`](build-essential/scripts/vcs_files.py) beside it, wired into the project's check command. It fails when a file is missing from its catalogue, a path named in a catalogue or the root `AGENTS.md` is gone, a catalogue is too long or not indexed, or a code folder has none. It lists files the way the project's version control does. Shown failing once, and seeing every code extension the project uses, before it counts. |
+| Check and real-test commands | One command for types, lint, format, unit tests and the catalogue check. One that builds what ships and runs it the way a user would. Tools are picked per ecosystem: TS, Python, C/C++, C#/Unity, Godot, Unreal/UEFN (Verse), Rust, Go. Where the game plays only in its editor (UEFN), the real test is a written play test that you run. |
 | Test rules | Baseline first; counts never drop; existing tests are the spec (nothing loosened); bug fixes come with a test seen failing; a pass on retry is a failure; test data is invented |
 | Workflow | A section of the root `AGENTS.md`, one line per stage: shape, plan, build test-first, debug, delegate (at most 3 subagents), review, verify. Each line names the skill you have installed for that stage (superpowers, `karpathy-guidelines`, a TDD skill, `code-winnow`, …), then the rule for an agent without it. Questions go to a tracker, not into TODO comments. |
 | Team plugin settings | For Claude Code, the project's `.claude/settings.json` lists those plugins, so teammates enable the same ones. Written in a new repository, proposed in an existing one. |
@@ -103,15 +104,19 @@ skills it names.
 build-essential/            # the installable skill
 ├── SKILL.md                # the two modes (new / existing), what each step must produce, the report
 ├── references/             # how to do each step; read when the step comes up
+│   ├── version-control.md  # finding the tool, its verbs, parallel work without branches, special files
 │   ├── agents-md.md        # root template, CLAUDE.md import, catalogue format, the check
 │   ├── workflow.md         # the development loop, which skill runs each stage, team settings, code graphs
 │   ├── consolidate.md      # duplicate scan, mechanism review, merge packages, subagent briefs
 │   ├── testing.md          # check vs real tests, fixture runs, the test rules, flaky tests
 │   ├── tools.md            # tools by ecosystem, duplicate finders, code graphs
-│   └── games.md            # Unity and Godot hard rules, boundaries, headless smoke tests
-└── scripts/                # Python 3.9+, standard library only
+│   └── games.md            # Unity, Godot and UEFN hard rules, boundaries, smoke and play tests
+└── scripts/                # Python 3.9+, standard library only; the probes find a Python that runs
     ├── check_catalogues.py
-    └── find_duplicate_names.py
+    ├── vcs_files.py        # which version control, and its file list; shared by both checks
+    ├── find_duplicate_names.py
+    ├── with_python.sh
+    └── with_python.mjs
 tests/                      # unit tests for the scripts: python3 -m unittest discover -s tests
 evals/                      # requirements, eval cases, fixtures, runner, grader, results
 ```
@@ -123,14 +128,18 @@ them follows the one-line rule beside each name.
 
 | Stage | Skills |
 |---|---|
-| Shape, plan, isolate | [superpowers](https://github.com/obra/superpowers): `brainstorming`, `writing-plans`, `executing-plans`, `using-git-worktrees`; mattpocock-skills `grilling` |
+| Shape, plan, isolate | [superpowers](https://github.com/obra/superpowers): `brainstorming`, `writing-plans`, `executing-plans`, `using-git-worktrees` (under git only); mattpocock-skills `grilling` |
 | Build, debug | superpowers `test-driven-development`, `systematic-debugging`; mattpocock-skills `tdd`, `diagnosing-bugs`; [Karpathy guidelines](https://github.com/forrestchang/andrej-karpathy-skills) |
 | Delegate, review, verify | superpowers `subagent-driven-development`, `requesting-code-review`, `verification-before-completion`; `code-winnow` |
 | Agent docs, skills | mattpocock-skills `writing-for-agents`; [skill-skill](https://github.com/wyc79/skill-skill) |
 
 ## Requirements and permissions
 
-- **Python 3.9+** for the two scripts (standard library only). git is used when present.
+- **Python 3.9+** for the scripts (standard library only). On Windows, `python` can be the
+  Microsoft Store alias, which runs nothing: `bash scripts/with_python.sh` (or the `.mjs` under
+  Node) finds a Python that runs.
+- **Any version control, or none.** git is used only where the project uses it. A tool's
+  command line is run only where it is safe (never Lore's while the UEFN editor is open).
 - **The skill installs nothing globally.** Project tools such as ruff, eslint and GUT are added
   as project-local dev dependencies.
 - **Asks first, in an existing repository:**
@@ -138,7 +147,7 @@ them follows the one-line rule beside each name.
   - changing behaviour users would notice;
   - adding dependencies or team plugin settings;
   - merging duplicates you did not ask it to merge.
-- **Never unasked:** pushing or publishing.
+- **Never unasked:** sharing (push, submit, check in) or publishing; creating a repository.
 
 ## Evaluation
 
@@ -149,18 +158,19 @@ Built test-first with [skill-skill](https://github.com/wyc79/skill-skill), in th
 3. a no-skill baseline;
 4. the same cases with the skill.
 
-Results at Standard depth, round 3, for the 0.2.5 candidate, released as 0.3.0 with only the
-version line changed (2026-12-03):
-`claude-sonnet-5-5` on Claude Code 2.1.335 (native Windows), 8 cases (3 holdouts, 2
-negatives), 3 runs per case per arm:
+Results at Standard depth, round 4, for the 0.4.0 candidate, released unchanged as 0.4.0
+(2026-12-10):
+`claude-sonnet-5-5` on Claude Code 2.1.336 (native Windows), 11 cases (4 holdouts, 2
+negatives, 3 on version control), 3 runs per case per arm. The baseline runs of the eight
+earlier cases are round 1's, on Claude Code 2.1.335.
 
 | | Without the skill | With it |
 |---|---|---|
-| Deterministic checks | 121/234 | 231/234 |
-| Blinded judge's assertions | 43/93 | 91/93 |
-| Judge's preference, 24 pairs | never | the skill's output in 19; a tie in 5 |
+| Deterministic checks | 187/345 | 345/345 |
+| Blinded judge's assertions | 53/129 | 128/129 |
+| Judge's preference, 33 pairs | once | the skill's output in 31; a tie in 1 |
 | Loads when it should, and only then: 20 requests, 3 runs each | | 20/20 alone; 20/20 with 5 neighbouring skills installed |
-| Cost per trial | $0.092 | $0.236 (about 2.6×) |
+| Cost per trial | $0.136 | $0.373 (about 2.7×) |
 | skills-ref reference validator | | valid |
 
 **How triggering was tested.**
@@ -184,24 +194,37 @@ negatives), 3 runs per case per arm:
 - **When it ran.** These runs were made on the 0.2.3 candidate. An agent chooses a skill by
   its description, which has not changed since.
 
-**Verdict: release.** Every item of the release gate holds:
+**Every acceptance criterion holds:**
 
-- Every run with the skill passes every dev-case check the baseline fails.
+- Every run with the skill passes every check.
 - No holdout regresses.
 - The two negative cases leave the repository alone.
+- In the version-control cases, no repository is created where there was none, and no
+  LFS-tracked file or engine binary changes. Without the skill, the untracked project got
+  `git init` unasked in every run. With it, the agent proposed git with LFS and created
+  nothing.
 
-The 3 failed checks with the skill are a regression test that neither arm writes in the
-small bug-fix case, by design. There is no earlier release to compare with. Against the
-previous candidate, the skill passed 231 checks to 227, and the judge preferred it in 7
-pairs and the previous candidate in 4. Details, all three rounds, and what still fails are
-in [evals/results/summary.md](evals/results/summary.md).
+**Against 0.3.0, on the same eight cases,** checks rose from 231 to 234 of 234, and judged
+assertions from 91 to 92 of 93. Cost per trial rose from $0.236 to $0.364. Part of that
+rise comes from the newer Claude Code: in the cases that never load the skill, cost rose
+too. Details, all four rounds, and what still fails are in
+[evals/results/summary.md](evals/results/summary.md).
 
 ## Known limitations
 
+- **0.4.0 costs more per set-up than 0.3.0:** $0.36 against $0.24 per run on the evaluation's
+  cases. Part of the rise is Claude Code's own; how much was not measured.
+- **The final report is usually prose.** The labelled lines of the report template in
+  `SKILL.md` appear in 1 of 27 runs; the others report in prose.
+- **Version control beyond the table is detected, not driven.** Jujutsu, Sapling, Fossil,
+  Bazaar, Darcs and Pijul are recognised by their markers. Their commands are not in the
+  verb table; the agent reads the tool's help and asks before writing history.
+- **Lore's ignore rules come from Epic's open-source Lore docs.** UEFN's own docs do not
+  describe `.loreignore`, and UEFN's CLI is an older version.
 - **Evaluated on one model, one agent and one platform:** `claude-sonnet-5-5` through Claude
   Code on Windows. Codex was not run.
-- **The root-file check skips some paths.** It does not check build output, git-ignored
-  files, paths outside the repository, or slash names with no extension whose first part
+- **The root-file check skips some paths.** It does not check build output, ignored
+  files, paths outside the project, or slash names with no extension whose first part
   does not exist (such as `owner/repo`). A dead path of those shapes is not caught.
 - **Check the pin tests a de-duplication report lists.** In one run of three, the report
   said every kept difference was pinned by a test, and one of them (file permissions) was

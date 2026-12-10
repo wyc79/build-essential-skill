@@ -87,7 +87,7 @@ One `python3 -c` (or `node -e`) loop that prints each copy's output per input is
 | Family | Input | Copy A → | Copy B → | Decision |
 |---|---|---|---|---|
 | match count | `"aaa"`, pattern `"aa"` | `search`: 2 (overlapping) | `replace`: 1 | preserve: an `overlapping` option; "exactly one match" checks pass `False` |
-| path safety | a path under a symlinked parent | `server`: rejected | `cli`: accepted | bug: fix in its own commit, failing test first |
+| path safety | a path under a symlinked parent | `server`: rejected | `cli`: accepted | bug: fix in its own change, failing test first |
 | "is done" | status `archived` | `list view`: true | `badge`: false | ask: users see it in both places |
 
 A family with no difference still gets a row: the inputs tried, and "same".
@@ -102,7 +102,7 @@ instead of passing silently.
 | Difference | Do |
 |---|---|
 | Callers rely on different behaviour (display style, limits, policy) | Preserve it. One implementation, with the caller's policy as a parameter or a policy object. The characterization test keeps each caller's output. |
-| Clearly a bug, such as one copy missing a skip-dir or a safety check | Fix it in its own commit, with a test seen failing first, and list it as a behaviour change. |
+| Clearly a bug, such as one copy missing a skip-dir or a safety check | Fix it in its own change (commit, changelist), with a test seen failing first, and list it as a behaviour change. |
 | A change users would notice | Recommend a default and ask. In a run nobody can answer, preserve the behaviour and list it under "waiting for you". |
 
 Hand a subagent the decided behaviour. Never let it choose.
@@ -111,18 +111,20 @@ Hand a subagent the decided behaviour. Never let it choose.
 
 - **Group by mechanism, and order by bug risk.** Parsing and resolution come first, then
   state and status, then repeats in the UI or host.
-- **One branch per package.** Merge into the owner the catalogue names. Switch every caller.
-  Delete the copies, not historical entry points.
-- **Same commit:** the catalogues of the touched folders, and the allowlist for repeats kept on
+- **One package at a time, kept apart the way the project's version control allows**
+  ([version-control.md](version-control.md)): a branch per package under git; without
+  branches, the package's files belong to it alone until it is done. Merge into the owner the
+  catalogue names. Switch every caller. Delete the copies, not historical entry points.
+- **Same change:** the catalogues of the touched folders, and the allowlist for repeats kept on
   purpose.
 - **Run the full checks and the real tests per package.** See [testing.md](testing.md),
   especially "existing tests are the spec". Read every diff to an existing test file: a
   package touches many tests just to update imports, and a loosened assertion hides among them.
 - **Packages run one after another** when builds share state: workspace symlinks, one build
   folder, one `node_modules`. Run in parallel only for read-only work, or for truly disjoint
-  files in a worktree outside the repository.
-- **A merge with many code conflicts** goes back to the agent that wrote the branch, with the
-  other branch's notes.
+  files kept apart the tool's way (under git, a worktree outside the repository).
+- **A merge with many code conflicts** goes back to the agent that wrote the package, with the
+  other package's notes.
 - **Review each finished package** against the bug classes already fixed in this run. Green
   tests don't cover what nobody wrote a test for.
 
@@ -152,6 +154,6 @@ Task: merge <family> into <owner path>. Files: <owner>, <every copy>, <every cal
 Decided behaviour: <per difference: preserve as parameter X / fix bug Y with failing-first test / unchanged>.
 Rules: read the catalogues first; baseline counts are <n> tests (<command>); counts never drop; no loosened
 or deleted assertions, skip/only or raised timeouts; list every changed expected value with its reason;
-update catalogues in the same commit; do not touch files outside the list (ask instead).
+update catalogues in the same change; do not touch files outside the list (ask instead).
 Report: removed copies, migrated callers, commands run with counts, behaviour changes, anything not run.
 ```

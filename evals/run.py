@@ -71,6 +71,10 @@ SYSTEM_NOTE = (
 )
 RUNNER_VERSION = "3"  # bump when the claude command line or the workspace preparation changes
 # 3: the fingerprint records the platform; on Windows, setup gets $FIXTURES as a forward-slash path for Git Bash
+# 3, 2026-12-06 (not bumped: nothing changes for a case without `workdir`, so stored trials still match):
+#    a case's `workdir` is where the skill is installed and the agent starts, below the workspace the setup ran in;
+#    it enters the fingerprint only for the cases that set it. Each trial writes setup_manifest.json beside the
+#    workspace (not into it): every file's sha256 right after set-up, and whether set-up left a git repository.
 
 
 def sha(obj):
@@ -95,9 +99,22 @@ def runtime_version(text):
     return m.group(0) if m else None
 
 
+def setup_manifest(ws):
+    """Every file in the workspace right after set-up, with its sha256, and whether set-up left a git repository.
+    The grader compares the finished workspace with it when there is no git history to compare with."""
+    files = {}
+    for dirpath, dirnames, filenames in os.walk(ws):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
+        for f in filenames:
+            p = Path(dirpath) / f
+            files[p.relative_to(ws).as_posix()] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return {"git_repo": any(ws.rglob(".git")), "files": dict(sorted(files.items()))}
+
+
 def fingerprint(case, skill_sha256, model, runtime, budget):
     """Everything a trial's outcome depends on. Trials with equal fingerprints are interchangeable."""
-    return {"case": {k: case.get(k) for k in ("prompt", "setup", "files")},
+    keys = ("prompt", "setup", "files", "workdir") if case.get("workdir") else ("prompt", "setup", "files")
+    return {"case": {k: case.get(k) for k in keys},
             "fixtures": {d: tree_hash(EVALS / "files" / d) for d in fixture_dirs(case.get("setup"))},
             "skill_sha256": skill_sha256, "model": model, "runtime": runtime, "budget_usd": budget,
             "runner": RUNNER_VERSION, "system_note": SYSTEM_NOTE, "platform": sys.platform}
@@ -124,6 +141,16 @@ def stored_trials(iterations, exclude, across_runtime=False):
                 seen.add(trace)
                 index.setdefault(match_key(meta["fingerprint"], across_runtime), []).append(rj.parent)
     return index
+
+
+def finished_here(run_dir, fp, across_runtime=False):
+    """True if run_dir already holds a finished, error-free trial with this fingerprint."""
+    rj = run_dir / "run.json"
+    if not rj.exists():
+        return False
+    meta = json.loads(rj.read_text(encoding="utf-8"))
+    return meta.get("exit_code") == 0 and not meta.get("is_error") and bool(meta.get("fingerprint")) \
+        and match_key(meta["fingerprint"], across_runtime) == match_key(fp, across_runtime)
 
 
 def stored_runtime(src):
@@ -207,10 +234,12 @@ def run_trial(case, condition, run_no, args, out_root, planned_fp):
                          GIT_AUTHOR_EMAIL="fixture@example.invalid", GIT_COMMITTER_NAME="Eval Fixture",
                          GIT_COMMITTER_EMAIL="fixture@example.invalid")
         subprocess.run([find_bash(), "-c", case["setup"]], cwd=ws, env=setup_env, check=True)
+    (run_dir / "setup_manifest.json").write_text(json.dumps(setup_manifest(ws), indent=1), encoding="utf-8")
+    start = ws / case["workdir"] if case.get("workdir") else ws  # where the agent starts and the skill is installed
     skill_identity = None
     source = {"with_skill": args.skill_dir, "previous_skill": args.previous_skill_dir}.get(condition)
     if source is not None:
-        copied = ws / ".claude" / "skills" / args.skill_dir.name  # same installed name in both arms
+        copied = start / ".claude" / "skills" / args.skill_dir.name  # same installed name in both arms
         shutil.copytree(source, copied)
         # Hash the copy the agent will see, at copy time; the source may change while trials run.
         skill_identity = {"content_sha256": content_hash(copied), "git": git_identity(source)}
@@ -221,13 +250,13 @@ def run_trial(case, condition, run_no, args, out_root, planned_fp):
            "--append-system-prompt", SYSTEM_NOTE, "--disallowedTools", "Bash(claude:*)",
            "--", case["prompt"]]
     trace = run_dir / "trace.jsonl"
-    start = time.time()
+    t0 = time.time()
     with open(trace, "w", encoding="utf-8") as fh:
-        proc = subprocess.run(cmd, cwd=ws, env=env, stdout=fh, stderr=subprocess.PIPE,
+        proc = subprocess.run(cmd, cwd=start, env=env, stdout=fh, stderr=subprocess.PIPE,
                               stdin=subprocess.DEVNULL, timeout=args.timeout)
-    wall_ms = int((time.time() - start) * 1000)
+    wall_ms = int((time.time() - t0) * 1000)
 
-    injected = ws / ".claude" / "skills"  # drop only the skill under test, keep anything the agent wrote
+    injected = start / ".claude" / "skills"  # drop only the skill under test, keep anything the agent wrote
     shutil.copytree(ws, run_dir / "outputs", dirs_exist_ok=True,
                     ignore=lambda d, names: [args.skill_dir.name] if Path(d) == injected else [])
     cleanup_error = None
@@ -292,6 +321,9 @@ def main():
     ap.add_argument("--reuse-across-runtime", action="store_true",
                     help="also reuse trials that ran on another Claude Code version, assuming the upgrade did not "
                          "change behaviour (re-run cases that regress); model and everything else must still match")
+    ap.add_argument("--keep-finished", action="store_true",
+                    help="keep trials already in --iteration that finished without error and match the fingerprint; "
+                         "run only the missing or failed ones (e.g. after an API overload)")
     ap.add_argument("--dry-run", action="store_true", help="print which trials would run or be reused, then stop")
     args = ap.parse_args()
 
@@ -307,17 +339,22 @@ def main():
     out_root = EVALS / "runs" / args.iteration
     stored = stored_trials(args.reuse_from, exclude=out_root, across_runtime=args.reuse_across_runtime)
 
-    jobs, reused = [], []
+    jobs, reused, kept = [], [], 0
     for c in cases:
         for cond in args.condition:
             fp = fingerprint(c, skill_sha[cond], args.model, runtime, args.budget)
             matches = list(stored.get(match_key(fp, args.reuse_across_runtime), []))
             for n in range(1, args.runs + 1):
-                if matches:
+                if args.keep_finished and finished_here(out_root / f"eval-{c['id']}" / cond / f"run-{n}", fp,
+                                                        args.reuse_across_runtime):
+                    kept += 1
+                elif matches:
                     reused.append((matches.pop(0), c, cond, n))
                 else:
                     jobs.append((c, cond, n, fp))
-    print(f"{len(jobs)} trials to run, {len(reused)} reused (runtime {runtime}, model {args.model})", flush=True)
+    kept_note = f", {kept} kept" if args.keep_finished else ""
+    print(f"{len(jobs)} trials to run, {len(reused)} reused{kept_note} (runtime {runtime}, model {args.model})",
+          flush=True)
     for src, c, cond, n in reused:
         other = stored_runtime(src)
         note = f"  (ran on {other}, assumed equivalent)" if other != runtime else ""
