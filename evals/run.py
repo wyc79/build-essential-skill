@@ -143,6 +143,16 @@ def stored_trials(iterations, exclude, across_runtime=False):
     return index
 
 
+def finished_here(run_dir, fp, across_runtime=False):
+    """True if run_dir already holds a finished, error-free trial with this fingerprint."""
+    rj = run_dir / "run.json"
+    if not rj.exists():
+        return False
+    meta = json.loads(rj.read_text(encoding="utf-8"))
+    return meta.get("exit_code") == 0 and not meta.get("is_error") and bool(meta.get("fingerprint")) \
+        and match_key(meta["fingerprint"], across_runtime) == match_key(fp, across_runtime)
+
+
 def stored_runtime(src):
     return json.loads((src / "run.json").read_text(encoding="utf-8"))["fingerprint"].get("runtime")
 
@@ -311,6 +321,9 @@ def main():
     ap.add_argument("--reuse-across-runtime", action="store_true",
                     help="also reuse trials that ran on another Claude Code version, assuming the upgrade did not "
                          "change behaviour (re-run cases that regress); model and everything else must still match")
+    ap.add_argument("--keep-finished", action="store_true",
+                    help="keep trials already in --iteration that finished without error and match the fingerprint; "
+                         "run only the missing or failed ones (e.g. after an API overload)")
     ap.add_argument("--dry-run", action="store_true", help="print which trials would run or be reused, then stop")
     args = ap.parse_args()
 
@@ -326,17 +339,22 @@ def main():
     out_root = EVALS / "runs" / args.iteration
     stored = stored_trials(args.reuse_from, exclude=out_root, across_runtime=args.reuse_across_runtime)
 
-    jobs, reused = [], []
+    jobs, reused, kept = [], [], 0
     for c in cases:
         for cond in args.condition:
             fp = fingerprint(c, skill_sha[cond], args.model, runtime, args.budget)
             matches = list(stored.get(match_key(fp, args.reuse_across_runtime), []))
             for n in range(1, args.runs + 1):
-                if matches:
+                if args.keep_finished and finished_here(out_root / f"eval-{c['id']}" / cond / f"run-{n}", fp,
+                                                        args.reuse_across_runtime):
+                    kept += 1
+                elif matches:
                     reused.append((matches.pop(0), c, cond, n))
                 else:
                     jobs.append((c, cond, n, fp))
-    print(f"{len(jobs)} trials to run, {len(reused)} reused (runtime {runtime}, model {args.model})", flush=True)
+    kept_note = f", {kept} kept" if args.keep_finished else ""
+    print(f"{len(jobs)} trials to run, {len(reused)} reused{kept_note} (runtime {runtime}, model {args.model})",
+          flush=True)
     for src, c, cond, n in reused:
         other = stored_runtime(src)
         note = f"  (ran on {other}, assumed equivalent)" if other != runtime else ""

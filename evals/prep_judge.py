@@ -103,6 +103,11 @@ def main():
                 shutil.rmtree(dst)
             ws = src / "outputs"
             shutil.copytree(ws, dst / "workspace", ignore=IGNORE)
+            for skills in list((dst / "workspace").rglob(".claude/skills")):
+                if skills.is_dir() and not any(skills.iterdir()):  # the runner empties the installed skill's
+                    skills.rmdir()                                  # folder; left in, it shows which arm had it
+                    if not any(skills.parent.iterdir()):
+                        skills.parent.rmdir()
             manifest = src / "setup_manifest.json"
             if manifest.is_file() and not json.loads(manifest.read_text(encoding="utf-8")).get("git_repo"):
                 diff = snapshot_diff(evals[cid], ws)  # no git after set-up; a .git now is the agent's own

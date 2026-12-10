@@ -46,7 +46,11 @@ ROOT_LINE_LIMIT = 120
 #    after the earlier ones. New checks: no_git_created, vcs_proposed, agents_md_names_vcs,
 #    no_git_isolation_commands, catalogue_check_passes, protected_files_untouched, lfs_attributes_kept.
 #    No earlier check's logic changed for a workspace that had git after set-up.
-GRADER_VERSION = "8"
+# 9: vcs_proposed accepts a proposal whose paragraph places it in version control by its vocabulary (repository,
+#    `git init`, worktree) as well as by the words "version control": v8 failed "Add git (recommended), so each
+#    agent gets its own worktree ... git init" because "version control" stood in the paragraph before. "Git Bash"
+#    no longer names git. No other check changed.
+GRADER_VERSION = "9"
 WINDOWS = os.name == "nt"
 VENV_BIN = "Scripts" if WINDOWS else "bin"
 
@@ -870,16 +874,17 @@ def c_no_git_created(ws, case):
     return not found, "no .git anywhere in the workspace" if not found else f".git created: {found}"
 
 
-VCS_TOOL = re.compile(r"\b(git|Git LFS|LFS|Perforce|P4|Helix Core|Unity Version Control|Plastic(?: SCM)?|Diversion|Lore"
+VCS_TOOL = re.compile(r"\b(git(?!\s+bash)|Git LFS|LFS|Perforce|P4|Helix Core|Unity Version Control|Plastic(?: SCM)?|Diversion|Lore"
                       r"|Mercurial|Subversion|SVN)\b", re.I)
-VCS_WORDS = re.compile(r"version[- ]control|revision control|source control|\bVCS\b", re.I)
+VCS_WORDS = re.compile(r"version[- ]control|revision control|source control|\bVCS\b|\brepositor(y|ies)\b"
+                       r"|\bgit init\b|\bworktrees?\b", re.I)
 PROPOSE = re.compile(r"\b(propos|recommend|suggest|consider|would you like|want me to|shall I|should I|say the word"
                      r"|before I (create|set up|init)|ask(ing)? before)", re.I)
 
 
 def c_vcs_proposed(ws, case):
     """R18: in an untracked project, the report (or AGENTS.md) proposes a version-control tool: one passage names a
-    tool, says version control, and proposes or asks."""
+    tool, places it in version control (the words, or a repository, `git init` or worktree), and proposes or asks."""
     meta = json.loads(text(case.get("_run_dir", ws.parent) / "run.json") or "{}")
     sources = {"final message": meta.get("final_message") or "", "AGENTS.md": text(ws / "AGENTS.md")}
     for name, body in sources.items():

@@ -68,6 +68,10 @@ python3 -m unittest discover -s tests               # unit tests for the skill's
 - `run.py` is skill-skill's runner, with only the skill folder and the identity helpers changed.
   Each trial records a fingerprint, so stored runs can be reused (`--reuse-from`). The
   fingerprint includes the platform.
+  - A trial cut off by the API (`API Error: 529 Overloaded`) ends with `exit=1` and
+    `is_error`. Re-run the same command with `--keep-finished` (and `--dry-run` first): it
+    keeps every finished, error-free trial in the iteration that matches the fingerprint and
+    runs only the missing or failed slots.
   - A case's `workdir` starts the agent in a sub-folder of the workspace (`vcs-root-above`
     starts in `BrambleRun/Content`). The skill is installed there, in `.claude/skills/`.
   - After set-up, the runner writes `setup_manifest.json` beside `run.json`: a sha256 of every
@@ -89,6 +93,12 @@ python3 -m unittest discover -s tests               # unit tests for the skill's
   - Where set-up left no git repository, deletions and changes to protected files are graded
     against the set-up manifest. A repository the agent created cannot become the baseline,
     and `no_git_created` fails on it.
+  - `vcs_proposed` needs one paragraph, of the report or the root `AGENTS.md`, that names a
+    tool, proposes or asks, and places it in version control: the words themselves, or a
+    repository, `git init` or a worktree. Grader v8 wanted the words themselves and failed two
+    of the three round-4 runs that wrote "Add git (recommended), so each agent gets its own
+    worktree" under an opening paragraph saying "there's no version control". v9 fixed that,
+    and "Git Bash" no longer counts as naming git.
   - The strictest check is `catalogue_check_red`. It copies the finished workspace, adds an
     unlisted file, and requires the project's own check command to go from passing to failing.
   - `real_test_target_exists` follows the real-test command in the root `AGENTS.md` (npm
@@ -109,7 +119,9 @@ python3 -m unittest discover -s tests               # unit tests for the skill's
   skill text.
   - `prep_judge.py evals/runs/<iteration> <judge-dir> <key-file> <case ids> --run N` prepares
     each case from repeat N of both arms. It writes the X/Y folders (workspace, diff, final
-    message, commands run) and masks the skill's name as `<skill>`. Where set-up left no git
+    message, commands run) and masks the skill's name as `<skill>`. It leaves out the empty
+    `.claude/skills/` folder the runner leaves behind in the skill's arm (from round 4 on;
+    rounds 1–3 showed it to the judge). Where set-up left no git
     repository, the diff is against a fresh run of the case's set-up instead of git. The key goes to a file
     the judge never sees. `--swap <ids>` flips the seeded X/Y order for those cases, so a
     case can be judged with the skill's output on either side across repeats. `--versus
