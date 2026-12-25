@@ -4,7 +4,7 @@ description: Sets up a new or existing repository so coding agents reuse what ex
 license: MIT
 compatibility: Any Agent Skills runtime, any language and any version control. Scripts need Python 3.9+ (scripts/with_python.sh finds one); git is used only where the project uses it.
 metadata:
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 # build-essential
@@ -78,7 +78,8 @@ what must happen; read the linked reference when you reach the step.
 
 1. Find the skills the user has installed.
 2. Write the `## Workflow` section: one line per stage, naming the skill, with the fallback
-   rule after it. Plan, test first, review and verify always get a line.
+   rule after it. Plan, test first, waves, review and verify always get a line. The two waves
+   lines are ready-made in the root template: copy them whole.
 3. Write the team plugin settings.
 4. Add a code graph only if the repository will be large.
 

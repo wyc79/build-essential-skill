@@ -44,7 +44,7 @@ Two more facts surprised us:
 | Catalogue check | [`check_catalogues.py`](build-essential/scripts/check_catalogues.py), with [`vcs_files.py`](build-essential/scripts/vcs_files.py) beside it, wired into the project's check command. It fails when a file is missing from its catalogue, a path named in a catalogue or the root `AGENTS.md` is gone, a catalogue is too long or not indexed, or a code folder has none. It lists files the way the project's version control does. Shown failing once, and seeing every code extension the project uses, before it counts. |
 | Check and real-test commands | One command for types, lint, format, unit tests and the catalogue check. One that builds what ships and runs it the way a user would. Tools are picked per ecosystem: TS, Python, C/C++, C#/Unity, Godot, Unreal/UEFN (Verse), Rust, Go. Where the game plays only in its editor (UEFN), the real test is a written play test that you run. |
 | Test rules | Baseline first; counts never drop; existing tests are the spec (nothing loosened); bug fixes come with a test seen failing; a pass on retry is a failure; test data is invented |
-| Workflow | A section of the root `AGENTS.md`, one line per stage: shape, plan, build test-first, debug, delegate (at most 3 subagents), review, verify. Each line names the skill you have installed for that stage (superpowers, `karpathy-guidelines`, a TDD skill, `code-winnow`, …), then the rule for an agent without it. Questions go to a tracker, not into TODO comments. |
+| Workflow | A section of the root `AGENTS.md`, one line per stage: shape, plan, build test-first, debug, delegate (at most 3 subagents), build in waves (one review per item, one hardening wave before a release), review, verify. Each line names the skill you have installed for that stage (superpowers, `karpathy-guidelines`, a TDD skill, `code-winnow`, …), then the rule for an agent without it. Questions go to a tracker, not into TODO comments. |
 | Team plugin settings | For Claude Code, the project's `.claude/settings.json` lists those plugins, so teammates enable the same ones. Written in a new repository, proposed in an existing one. |
 | Code graph, when it pays | For a large repository, or before a cross-cutting change: an impact aid such as code-review-graph, built after the layout settles. Never part of the check. |
 
@@ -209,6 +209,11 @@ assertions from 91 to 92 of 93. Cost per trial rose from $0.236 to $0.364. Part 
 rise comes from the newer Claude Code: in the cases that never load the skill, cost rose
 too. Details, all four rounds, and what still fails are in
 [evals/results/summary.md](evals/results/summary.md).
+
+**0.4.1 adds one rule, building in waves,** and did not repeat that round. It had six trials
+(2026-12-25): the cases `agents-md-existing` and `new-python-package`, 3 runs each with the
+skill. Every root `AGENTS.md` carried the rule word for word, and all 60 checks passed. Whether
+agents then follow the rule while building was not tested.
 
 ## Known limitations
 
