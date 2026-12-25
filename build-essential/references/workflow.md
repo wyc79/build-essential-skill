@@ -39,6 +39,7 @@ dead pointer.
 | Keep it small | Every change | `andrej-karpathy-skills:karpathy-guidelines` | State assumptions. Make the smallest change that does the task, with no speculative abstraction and no drive-by edits. |
 | Debug | A failing test or a bug report | `superpowers:systematic-debugging` or `mattpocock-skills:diagnosing-bugs` | Reproduce it with a failing test before changing code. Fix the cause. |
 | Delegate | 3 or more independent tasks | `superpowers:subagent-driven-development` | At most 3 at once. Each brief names the catalogues, the files the agent owns, the decided behaviour and the test rules. Without per-task isolation it also names the files every task touches (catalogues, the test registry, manifests, the decisions file): tasks take turns on them. One build at a time when the build is one running app or shares state. The lead re-runs every check. |
+| Waves | A plan of two or more items | `superpowers:subagent-driven-development` builds the items; the rule decides when each one merges | The two ready-made lines in the root template ([agents-md.md](agents-md.md)), copied whole. What they mean: "Building in waves" below. |
 | Impact | A change to a shared module in a large repository | A code graph (section 5) | The catalogue's "used by" line, plus a search for callers |
 | Review | Before a merge, PR or check-in | `superpowers:requesting-code-review`, `code-winnow` for generated chaff | Read the diff (the tool's own, or against a snapshot) against the plan and the rules in `AGENTS.md` (reuse gate, tests, scope) |
 | Verify | Before saying "done" | `superpowers:verification-before-completion` | Run the check, and the real test when its surfaces changed. Report the counts you saw. |
@@ -51,14 +52,40 @@ Plugin skills are written `plugin:skill`. A skill in a skills folder goes by its
 git branches, only when the project uses git. Under another tool, or none, the Isolate line
 gives that tool's rule from [version-control.md](version-control.md).
 
+### Building in waves
+
+A wave is a set of independent items, built at most 3 at once (Delegate). "Main" is the shared
+line, whatever the project's tool calls it.
+
+1. **Give each item one implementer and one focused review.** The review reads that item's diff
+   against its brief.
+2. **Merge the item once the checks pass and it is no worse than main.** Before the merge, fix
+   only what breaks one of those two conditions, then re-run the checks. Where the merge or
+   check-in is the owner's, hand the item over at this point.
+3. **Put every other finding on a list** instead of holding the branch. The list is the
+   follow-up tracker the Workflow section names.
+4. **Join branches that touch the same files early.** Without branches, tasks take turns on a
+   shared file (Isolate).
+5. **Before a release, run one hardening wave.** It reviews the whole, not one item, and works
+   through the list.
+6. **Review until clean only for a fix that goes straight to users.** No hardening wave stands
+   between that fix and them.
+
+**Write the one-review rule into the line; the skill's name alone is not enough.**
+`superpowers:subagent-driven-development` answers each Critical or Important finding with a fix
+and a re-review, up to five rounds per task. superpowers also ranks `AGENTS.md` above its own
+skills, so the line wins (both read in superpowers 7.0.2, 2026-12-25).
+
 ## 3. Write it into AGENTS.md
 
-Plan, Build (test first), Review and Verify always get a line, in any repository, however
-small. Add the other stages this project will use. Fill in the real check command and
-tracker. Point a line at the folder or file the project already uses for that job, such as a
-design folder or a `DECISIONS.md`. Create a folder only when there is none, such as
-`docs/plans/` or `docs/decisions/`, with a one-line `README.md` saying what goes there: the
-catalogue check fails on a named folder that does not exist. Example, for a user who has superpowers and the Karpathy guidelines:
+Plan, Build (test first), Waves, Review and Verify always get a line, in any repository, however
+small. Waves takes two, one for the items and one for the release. Copy both whole from the root
+template: each sentence is a separate rule, so a shortened line loses one. Add the other stages
+this project will use. Fill in the real check command and tracker. Point a line at the folder or
+file the project already uses for that job, such as a design folder or a `DECISIONS.md`. Create a
+folder only when there is none, such as `docs/plans/` or `docs/decisions/`, with a one-line
+`README.md` saying what goes there: the catalogue check fails on a named folder that does not
+exist. Example, for a user who has superpowers and the Karpathy guidelines:
 
 ```markdown
 ## Workflow
@@ -72,6 +99,7 @@ Each stage names a skill; an agent without it follows the rule after the dash.
 - **Every change:** `andrej-karpathy-skills:karpathy-guidelines` — assumptions stated, smallest change, no drive-by edits.
 - **Bug:** `superpowers:systematic-debugging` — reproduce with a failing test before changing code.
 - **3+ independent tasks:** `superpowers:subagent-driven-development` — at most 3 at once; the lead re-runs every check.
+<the two Waves lines, copied whole from the root template in agents-md.md>
 - **Before merge:** `superpowers:requesting-code-review` — read the diff against the plan and these rules.
 - **Before saying done:** `superpowers:verification-before-completion` — run `<check>` and report the counts.
 - **Open questions and follow-ups:** <the tracker: issues, `docs/plans/`>. They never go in TODO comments in code

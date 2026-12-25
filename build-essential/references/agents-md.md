@@ -92,7 +92,13 @@ file updates its folder's catalogue in the same change. `<check command>` fails 
 ## Workflow
 
 <One line per stage: the skill that runs it, then the rule for an agent without it. See workflow.md in the
-build-essential skill for the stages, and fill in only the skills this user has installed.>
+build-essential skill for the stages, and fill in only the skills this user has installed. The two lines
+below go in every project: copy them whole, every sentence.>
+- **Two or more items:** build in waves — one implementer and one focused review per item, even where a skill
+  asks for re-reviews. Merge an item once the checks pass and it is no worse than main; every other finding goes
+  on the follow-up list. Join branches that touch the same files early.
+- **Before a release:** one hardening wave on the whole, which works through the follow-up list. Review until
+  clean only for a fix that goes straight to users.
 
 ## Never without asking
 

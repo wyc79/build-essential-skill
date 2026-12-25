@@ -85,6 +85,7 @@ Do not activate for:
 | R19 | The catalogue check covers every source language and runs wherever the project runs. The set-up lists the project's source extensions, and the check counts each as code (built in, or added with `--ext`). The red proof runs once per extension, in a new folder, where only the extension list can make it fail. The check never assumes `python` is on PATH. It is called through a probe that tries, in order, the `PYTHON` environment variable, `python3`, `python`, `py -3`, then the miniconda3, anaconda3 and `%LOCALAPPDATA%\Programs\Python` folders, and that skips a candidate that does not run (the Windows Store alias prints "Python was not found" and exits 49). A project that already uses another runtime (such as Node) calls the check through that runtime's version of the probe. Evidence: FNTI added `.verse` to the check by hand, and its `tools/check.mjs` had to probe for Python in this order. |
 | R20 | Engines that build only inside their editor (Unreal Engine, UEFN). Engine-owned files are edited only in the editor: `.umap`, `.uasset`, `__ExternalActors__/` and `__ExternalObjects__/`. Renaming an `@editable` field, a device class or a Verse folder needs the user's go-ahead, because it breaks the bindings of placed devices or the module paths. The compile runs only in the open editor: the check has a mode for a closed editor that runs everything else and reports the build as not run. One editor build runs at a time. APIs are checked against the installed API digests, never from memory. When the real test is a play session that only a human can start, the set-up writes its steps and the log lines to read, and reports the real test as not run. This is the one exception to N1's "create it and run it once". Wiring that lives in binary files is kept in a text record (bindings and read-backs) that a review can check. Evidence: FNTI. |
 | R21 | Shared files, existing records and spending. When tasks cannot be isolated, the Delegate stage names the files every task touches (catalogues, the test registry, manifests, the decisions file), and tasks take turns on them. When the build is one running app, one build runs at a time. The Decisions stage reuses the decisions file the project already has, and creates `docs/decisions/` only when there is none. "Never without asking" names the sharing step in the detected tool's own terms, and includes spending money and calling paid APIs. Evidence: FNTI (its `Design/DECISIONS.md`; paid voice generation). |
+| R22 | Building in waves. The root `AGENTS.md` says how a plan's items reach main: one implementer and one focused review per item; a merge once the checks pass and the item is no worse than main; every other finding on the follow-up list instead of holding the branch; branches that touch the same files joined early; one hardening wave on the whole, working through the list, before a release; review until clean only for a fix that goes straight to users. The lines state the one-review rule themselves, because a skill they name may re-review in a loop. Where merging is the owner's, the item is handed over instead of merged. |
 
 ## Acceptance criteria
 
@@ -225,6 +226,22 @@ the gate.
     to the judge.
 
   Spend passed the $60 cap recorded in round 3. The owner was told, and approved the judge.
+- **2026-12-25, building in waves**: the owner asked for this rule in the skill. Added R22, the Waves
+  stage in `workflow.md`, and two lines for the `## Workflow` section. No case, check or criterion
+  changed. The owner approved six trials (`waves-1`: `agents-md-existing` and `new-python-package`, 3 runs
+  each with the skill, `claude-sonnet-5-5`, Claude Code 2.1.351, $2.25). Read by hand, as no check covers
+  R22:
+  - **`new-python-package`:** all 3 runs wrote the whole rule.
+  - **`agents-md-existing`:** none did. Run 1 left out joining branches early and the review-until-clean
+    exception; run 2 left out that exception; run 3 wrote only the word "waves". Its shell output had
+    been cut at "Building in waves", so it saw only the short version in the stage table.
+  - **Existing checks:** 59 of 60. `new-python-package` run 1 failed `real_test_target_exists`; its
+    report says the real test was not run, which N1 requires.
+  - **Fix:** the two lines now stand only in the root template in `agents-md.md`, which all six runs
+    read, marked to be copied whole. The stage table and the example in `workflow.md` point there.
+  - **Re-run on the fix** (`waves-2`, the same six trials, approved by the owner, $1.99): all 6 runs wrote
+    both lines word for word, and 60 of 60 existing checks passed. Not tested: whether agents follow the
+    rule while building. Released as 0.4.1, with only the version line changed from what was tested.
 
 ## Non-goals
 
